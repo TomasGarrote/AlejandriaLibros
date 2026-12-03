@@ -24,90 +24,101 @@ namespace GUI
 
         private void btnAplicarFiltro_Click(object sender, EventArgs e)
         {
-            listaPrestamos.Clear();
-
-
-            listaPrestamos.AddRange(prestamoBLL.ConsultarHistorial(txtDniCliente.Text, "Pendiente", txtTitulo.Text, DateTime.MinValue, DateTime.MinValue));
-
-            if (listaPrestamos.Count == 0)
+            try
             {
-                MessageBox.Show(LanguageManager.Instance.GetTraduction("msjErrorFiltros"), LanguageManager.Instance.GetTraduction("Error"), MessageBoxButtons.OK, MessageBoxIcon.Information);
+                listaPrestamos.Clear();
+                listaPrestamos.AddRange(prestamoBLL.ConsultarHistorial(txtDniCliente.Text, "Pendiente", txtTitulo.Text, DateTime.MinValue, DateTime.MinValue));
+                if (listaPrestamos.Count == 0)
+                {
+                    MessageBox.Show(LanguageManager.Instance.GetTraduction("msjErrorFiltros"), LanguageManager.Instance.GetTraduction("Error"), MessageBoxButtons.OK, MessageBoxIcon.Information);
+                }
+                RefrescarGrilla();
             }
-            dgvPrestamosPendientes.DataSource = null;
-            dgvPrestamosPendientes.DataSource = listaPrestamos;
-            dgvPrestamosPendientes.ClearSelection();
-            dgvPrestamosPendientes.Refresh();
+            catch (Exception ex)
+            {
+                MessageBox.Show(ex.Message, LanguageManager.Instance.GetTraduction("Error"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
         }
 
         private void btnDevolucion_Click(object sender, EventArgs e)
         {
             try
             {
-                var objDevolucion = (Prestamo)dgvPrestamosPendientes.CurrentRow.DataBoundItem;
-
-                Prestamo devolucion = prestamoBLL.RetornarPrestamo(objDevolucion.NroPrestamo);
-
-                decimal multa = prestamoBLL.ValidarHabilitacionCliente(devolucion.Dni_Cliente);
-
-                if (multa > 0)
+                if (dgvPrestamosPendientes.CurrentRow == null || !(dgvPrestamosPendientes.CurrentRow.DataBoundItem is Prestamo seleccionado))
                 {
-                    MessageBox.Show($"{LanguageManager.Instance.GetTraduction("msjErrorPrestamoClienteInhabilitado")} {multa}", LanguageManager.Instance.GetTraduction("Error"), MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    MessageBox.Show(LanguageManager.Instance.GetTraduction("msjSeleccionePrestamo"), LanguageManager.Instance.GetTraduction("Prestamo"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    return;
+                }
 
-                    if (MessageBox.Show(LanguageManager.Instance.GetTraduction("msjRealizarPagoPorHabilitacion"), LanguageManager.Instance.GetTraduction("Error"), MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
-                    {
-                        //Realizar cobro
-                        //..........
-                        //..........
-                        prestamoBLL.HabilitarCliente(devolucion.Dni_Cliente);
-                        MessageBox.Show(LanguageManager.Instance.GetTraduction("msjClienteHabilitado"), LanguageManager.Instance.GetTraduction("Exito"), MessageBoxButtons.OK, MessageBoxIcon.Information);
-                    }
-                    else
+                Prestamo devolucion = prestamoBLL.RetornarPrestamo(seleccionado.NroPrestamo);
+
+                decimal multaEstimada = prestamoBLL.CalcularMultaPrestamo(devolucion);
+                if (multaEstimada > 0)
+                {
+                    int dias = prestamoBLL.CalcularDiasAtraso(devolucion);
+                    string mensaje = string.Format(LanguageManager.Instance.GetTraduction("msjDevolucionAtrasada"), dias, multaEstimada.ToString("N2"));
+                    if (MessageBox.Show(mensaje, LanguageManager.Instance.GetTraduction("Prestamo"), MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes)
                         return;
                 }
 
-                prestamoBLL.RegistrarDevolucion(devolucion);
+                decimal multa = prestamoBLL.RegistrarDevolucion(devolucion);
                 MessageBox.Show(LanguageManager.Instance.GetTraduction("msjDevolucionExitosa"), LanguageManager.Instance.GetTraduction("Prestamo"),
                         MessageBoxButtons.OK, MessageBoxIcon.Information);
 
-                //SaveFileDialog saveFileDialog = new SaveFileDialog
-                //{
-                //    Filter = "Archivo PDF (*.pdf)|*.pdf",
-                //    FileName = $"Comprobante_Devolucion_{devolucion.NroPrestamo}.pdf"
-                //};
-
-                //if (saveFileDialog.ShowDialog() == DialogResult.OK)
-                //{
-                //    // Generar el documento
-                //    ComprobanteService.GenerarComprobantePDF(devolucion, saveFileDialog.FileName);
-
-                //    MessageBox.Show(LanguageManager.Instance.GetTraduction("msjComprobanteExitoso"), LanguageManager.Instance.GetTraduction("Éxito"), MessageBoxButtons.OK, MessageBoxIcon.Information);
-
-                //    // Abrir el PDF automáticamente en el visor de PDF por defecto de Windows
-                //    System.Diagnostics.Process.Start(saveFileDialog.FileName);
-                //}
+                GenerarConstancia(devolucion, multa);
+                CargarPendientes(false);
             }
             catch (Exception ex)
             {
-
-               MessageBox.Show(LanguageManager.Instance.GetTraduction("msjErrorDevolucion") + ex.Message, LanguageManager.Instance.GetTraduction("Error") , MessageBoxButtons.OK, MessageBoxIcon.Information);
+                MessageBox.Show(LanguageManager.Instance.GetTraduction("msjErrorDevolucion") + " " + ex.Message, LanguageManager.Instance.GetTraduction("Error"), MessageBoxButtons.OK, MessageBoxIcon.Information);
             }
+        }
 
+        private void GenerarConstancia(Prestamo devolucion, decimal multa)
+        {
+            try
+            {
+                using (SaveFileDialog saveFileDialog = new SaveFileDialog
+                {
+                    Filter = "Archivo PDF (*.pdf)|*.pdf",
+                    FileName = $"Constancia_Devolucion_{devolucion.NroPrestamo}.pdf"
+                })
+                {
+                    if (saveFileDialog.ShowDialog() == DialogResult.OK)
+                    {
+                        ComprobanteService.GenerarConstanciaDevolucion(devolucion, multa, prestamoBLL.CalcularDiasAtraso(devolucion),
+                            SessionManager.Instance.UsuarioActual().DNI, saveFileDialog.FileName);
+                        MessageBox.Show(LanguageManager.Instance.GetTraduction("msjComprobanteExitoso"), LanguageManager.Instance.GetTraduction("Exito"), MessageBoxButtons.OK, MessageBoxIcon.Information);
+                        System.Diagnostics.Process.Start(saveFileDialog.FileName);
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(ex.Message, LanguageManager.Instance.GetTraduction("Error"), MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
         }
 
         private void formDevolucion_Load(object sender, EventArgs e)
         {
             LanguageManager.Instance.AgregarObservador(this);
             Actualizar(LanguageManager.Instance);
+            CargarPendientes(true);
+        }
 
+        private void CargarPendientes(bool avisarSiVacio)
+        {
             listaPrestamos.Clear();
-
-
             listaPrestamos.AddRange(prestamoBLL.ListarPrestamosPendientes());
-
-            if (listaPrestamos.Count == 0)
+            if (avisarSiVacio && listaPrestamos.Count == 0)
             {
                 MessageBox.Show(LanguageManager.Instance.GetTraduction("msjNoHayPrestamosPendientes"), LanguageManager.Instance.GetTraduction("Error"), MessageBoxButtons.OK, MessageBoxIcon.Information);
             }
+            RefrescarGrilla();
+        }
+
+        private void RefrescarGrilla()
+        {
             dgvPrestamosPendientes.DataSource = null;
             dgvPrestamosPendientes.DataSource = listaPrestamos;
             dgvPrestamosPendientes.ClearSelection();
@@ -125,15 +136,15 @@ namespace GUI
         {
             txtTitulo.Text = "";
             txtDniCliente.Text = "";
+            CargarPendientes(false);
         }
+
         public void Actualizar(LanguageManager lenguaje)
         {
             btnConfirmarDevolucion.Text = LanguageManager.Instance.GetTraduction("btnConfirmarDevolucion");
             lblTituloPrestamosPendientes.Text = LanguageManager.Instance.GetTraduction("lblTituloPrestamosPendientes");
             lblDNICliente.Text = LanguageManager.Instance.GetTraduction("lblDNICliente");
-
             btnVolver.Text = LanguageManager.Instance.GetTraduction("btnVolver");
-
             btnAplicarFiltro.Text = LanguageManager.Instance.GetTraduction("btnAplicarFiltro");
             lblTitulo.Text = LanguageManager.Instance.GetTraduction("lblTituloLibro");
         }
