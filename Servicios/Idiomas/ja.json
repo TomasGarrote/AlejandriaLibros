@@ -412,5 +412,37 @@
 
   //restore
   "lblTituloRes": "復元",
-  "btnEjecutar": "実行"
+  "btnEjecutar": "実行",
+  //Correcciones prestamos y bitacora de cambios
+  "Prestamo": "貸出",
+  "Atención": "注意",
+  "UserMsj4": "グリッドの行を選択してください。",
+  "ClienteActivarError": "顧客バージョンの有効化エラー:",
+  "ClienteExistente": "そのDNIの有効な顧客は既に存在します。",
+  "ClienteHistError1": "顧客履歴の一覧表示エラー。",
+  "ClienteHistError2": "顧客履歴の絞り込みエラー。",
+  "ClienteHistError3": "顧客履歴の取得エラー。",
+  "ClienteHistError4": "顧客履歴のDVH更新エラー。",
+  "ClienteHistSinCambios": "バージョンのデータは現在のデータと同じです。有効化するものはありません。",
+  "ClienteHistVersionNoExiste": "選択したバージョンは存在しません。",
+  "ClienteHistVersionVigente": "選択したバージョンは既に現行バージョンです。",
+  "ConfirmarActivarVersion": "顧客 {0} {1}（DNI: {2}）の {3} のバージョンを有効にしますか？",
+  "TituloActivarVersion": "バージョン有効化の確認",
+  "AtencionUsuarioActivarVersion": "有効にする履歴バージョンを選択してください。",
+  "ErrorActivarVersionUsuario": "バージョンの有効化中にエラーが発生しました:",
+  "ExitoVersionUsuarioActivada": "バージョンが正常に有効化されました。",
+  "ErrorValidacion": "検証エラー",
+  "ErrorValidacionDNI": "入力されたDNIが無効です。整数を入力してください。",
+  "ErrorValidacionFecha": "開始日は終了日より後にできません。",
+  "msjDebeDevolverVencidos": "別の本を借りる前に延滞中の貸出を返却してください。",
+  "msjDevolucionAtrasada": "返却が{0}日遅れています。罰金: $ {1} Pesos。返却を確定しますか？",
+  "msjErrorDevolucionNoPendiente": "選択した貸出は返却待ちではありません。",
+  "msjErrorPrestamoDiasInvalidos": "日数は0より大きくなければなりません。",
+  "msjErrorPrestamoFechaDesdeMayor": "開始日は終了日より後にできません。",
+  "msjErrorPrestamoSinCliente": "貸出を登録するには顧客を選択してください。",
+  "msjErrorRangoFechasIncompleto": "日付で絞り込むには開始日と終了日の両方をチェックしてください。",
+  "msjSeleccioneLibro": "カタログから本を選択してください。",
+  "msjSeleccionePrestamo": "グリッドから貸出を選択してください。",
+  //Permisos del menu
+  "msjSinPermiso": "このオプションにアクセスする権限がありません。"
 }

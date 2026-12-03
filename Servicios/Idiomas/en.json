@@ -411,5 +411,37 @@
 
   //restore
   "lblTituloRes": "Restore",
-  "btnEjecutar": "Execute"
+  "btnEjecutar": "Execute",
+  //Correcciones prestamos y bitacora de cambios
+  "Prestamo": "Loan",
+  "Atención": "Attention",
+  "UserMsj4": "Select a row in the grid.",
+  "ClienteActivarError": "Error activating the customer version:",
+  "ClienteExistente": "An active customer with that ID already exists.",
+  "ClienteHistError1": "Error listing the customer history.",
+  "ClienteHistError2": "Error filtering the customer history.",
+  "ClienteHistError3": "Error getting the customer history.",
+  "ClienteHistError4": "Error updating the customer history check digit.",
+  "ClienteHistSinCambios": "The version data matches the current data: there is nothing to activate.",
+  "ClienteHistVersionNoExiste": "The selected version does not exist.",
+  "ClienteHistVersionVigente": "The selected version is already the current one.",
+  "ConfirmarActivarVersion": "Do you want to activate the version of customer {0} {1} (ID: {2}) from {3}?",
+  "TituloActivarVersion": "Confirm version activation",
+  "AtencionUsuarioActivarVersion": "Please select a version from the history to activate.",
+  "ErrorActivarVersionUsuario": "An error occurred while activating the version:",
+  "ExitoVersionUsuarioActivada": "The version has been activated successfully.",
+  "ErrorValidacion": "Validation error",
+  "ErrorValidacionDNI": "The ID entered is not valid. Please enter a whole number.",
+  "ErrorValidacionFecha": "The start date cannot be later than the end date.",
+  "msjDebeDevolverVencidos": "Overdue loans must be returned before borrowing another book.",
+  "msjDevolucionAtrasada": "The return is {0} day(s) late. Fine to charge: $ {1} Pesos. Confirm the return?",
+  "msjErrorDevolucionNoPendiente": "The selected loan is not pending return.",
+  "msjErrorPrestamoDiasInvalidos": "The number of days must be greater than zero.",
+  "msjErrorPrestamoFechaDesdeMayor": "The from date cannot be later than the to date.",
+  "msjErrorPrestamoSinCliente": "You must select a customer to register the loan.",
+  "msjErrorRangoFechasIncompleto": "To filter by date, check both the from and to dates.",
+  "msjSeleccioneLibro": "Select a book from the catalog.",
+  "msjSeleccionePrestamo": "Select a loan from the grid.",
+  //Permisos del menu
+  "msjSinPermiso": "You do not have permission to access this option."
 }

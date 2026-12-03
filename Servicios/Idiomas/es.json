@@ -432,6 +432,31 @@
 
   //restore
   "lblTituloRes": "Restore",
-  "btnEjecutar": "Ejecutar"
-
+  "btnEjecutar": "Ejecutar",
+  //Correcciones prestamos y bitacora de cambios
+  "Prestamo": "Préstamo",
+  "Atención": "Atención",
+  "UserMsj4": "Seleccione un registro de la grilla.",
+  "ClienteActivarError": "Error al activar la versión del cliente:",
+  "ClienteExistente": "Ya existe un cliente activo con ese DNI.",
+  "ClienteHistError1": "Error al listar el historial de clientes.",
+  "ClienteHistError2": "Error al filtrar el historial de clientes.",
+  "ClienteHistError3": "Error al obtener el historial del cliente.",
+  "ClienteHistError4": "Error al actualizar el DVH del historial de clientes.",
+  "ClienteHistSinCambios": "Los datos de la versión coinciden con los actuales: no hay nada para activar.",
+  "ClienteHistVersionNoExiste": "La versión seleccionada no existe.",
+  "ClienteHistVersionVigente": "La versión seleccionada ya es la vigente.",
+  "ConfirmarActivarVersion": "¿Desea activar la versión del cliente {0} {1} (DNI: {2}) del {3}?",
+  "TituloActivarVersion": "Confirmar activación de versión",
+  "msjDebeDevolverVencidos": "Debe devolver los préstamos vencidos antes de retirar otro libro.",
+  "msjDevolucionAtrasada": "La devolución tiene {0} día(s) de atraso. Multa a cobrar: $ {1} Pesos. ¿Confirma la devolución?",
+  "msjErrorDevolucionNoPendiente": "El préstamo seleccionado no está pendiente de devolución.",
+  "msjErrorPrestamoDiasInvalidos": "La cantidad de días debe ser mayor a cero.",
+  "msjErrorPrestamoFechaDesdeMayor": "La fecha desde no puede ser mayor a la fecha hasta.",
+  "msjErrorPrestamoSinCliente": "Debe seleccionar un cliente para registrar el préstamo.",
+  "msjErrorRangoFechasIncompleto": "Para filtrar por fecha debe marcar la fecha desde y la fecha hasta.",
+  "msjSeleccioneLibro": "Seleccione un libro del catálogo.",
+  "msjSeleccionePrestamo": "Seleccione un préstamo de la grilla.",
+  //Permisos del menu
+  "msjSinPermiso": "No tiene permisos para acceder a esta opción."
 }
