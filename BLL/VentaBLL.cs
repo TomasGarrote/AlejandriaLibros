@@ -113,6 +113,7 @@ namespace BLL
                 
 
                 int nroVenta = ventaDAL.RegistrarVenta(venta);
+                venta.NroVenta = nroVenta; 
 
                 foreach (DetalleVenta detalle in venta.Detalle)
                 {
