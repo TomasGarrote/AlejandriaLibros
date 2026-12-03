@@ -26,51 +26,62 @@ namespace GUI
         {
             LanguageManager.Instance.AgregarObservador(this);
             Actualizar(LanguageManager.Instance);
-            listaPrestamos.Clear();
 
+            dtpDesde.ShowCheckBox = true;
+            dtpHasta.ShowCheckBox = true;
+            dtpDesde.Checked = false;
+            dtpHasta.Checked = false;
+
+            cmbEstado.Items.Clear();
             cmbEstado.Items.AddRange(prestamoBLL.ListarEstados());
+            listaPrestamos.Clear();
             listaPrestamos.AddRange(prestamoBLL.ListarTodosLosPrestamos());
-
             if (listaPrestamos.Count == 0)
             {
                 MessageBox.Show(LanguageManager.Instance.GetTraduction("msjNoHayPrestamos"), LanguageManager.Instance.GetTraduction("Error"), MessageBoxButtons.OK, MessageBoxIcon.Information);
             }
-            dgvPrestamos.DataSource = null;
-            dgvPrestamos.DataSource = listaPrestamos;
-            dgvPrestamos.ClearSelection();
-            dgvPrestamos.Refresh();
+            RefrescarGrilla();
         }
 
         private void btnAplicarFiltro_Click(object sender, EventArgs e)
         {
-            listaPrestamos.Clear();
-            if (dtpDesde.Value != default(DateTime) || dtpHasta.Value != default(DateTime))
+            try
             {
-                if (dtpDesde.Value > dtpHasta.Value)
+                DateTime desde = DateTime.MinValue;
+                DateTime hasta = DateTime.MinValue;
+
+                if (dtpDesde.Checked != dtpHasta.Checked)
                 {
-                    MessageBox.Show(LanguageManager.Instance.GetTraduction("msjErrorFechas"), LanguageManager.Instance.GetTraduction("Error"), MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    MessageBox.Show(LanguageManager.Instance.GetTraduction("msjErrorRangoFechasIncompleto"), LanguageManager.Instance.GetTraduction("Error"), MessageBoxButtons.OK, MessageBoxIcon.Information);
                     return;
                 }
-            }
+                if (dtpDesde.Checked && dtpHasta.Checked)
+                {
+                    desde = dtpDesde.Value.Date;
+                    hasta = dtpHasta.Value.Date;
+                    if (desde > hasta)
+                    {
+                        MessageBox.Show(LanguageManager.Instance.GetTraduction("msjErrorFechas"), LanguageManager.Instance.GetTraduction("Error"), MessageBoxButtons.OK, MessageBoxIcon.Information);
+                        return;
+                    }
+                }
 
-            if (dtpDesde.Value == default(DateTime) && dtpHasta.Value != default(DateTime))
+                listaPrestamos.Clear();
+                listaPrestamos.AddRange(prestamoBLL.ConsultarHistorial(txtDni.Text, cmbEstado.Text, txtTitulo.Text, desde, hasta));
+                if (listaPrestamos.Count == 0)
+                {
+                    MessageBox.Show(LanguageManager.Instance.GetTraduction("msjErrorFiltros"), LanguageManager.Instance.GetTraduction("Error"), MessageBoxButtons.OK, MessageBoxIcon.Information);
+                }
+                RefrescarGrilla();
+            }
+            catch (Exception ex)
             {
-                MessageBox.Show(LanguageManager.Instance.GetTraduction("msjErrorFechas"), LanguageManager.Instance.GetTraduction("Error"), MessageBoxButtons.OK, MessageBoxIcon.Information);
-                return;
+                MessageBox.Show(ex.Message, LanguageManager.Instance.GetTraduction("Error"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
+        }
 
-            if (dtpHasta.Value == default(DateTime))
-            {
-                MessageBox.Show(LanguageManager.Instance.GetTraduction("msjErrorFechas"), LanguageManager.Instance.GetTraduction("Error"), MessageBoxButtons.OK, MessageBoxIcon.Information);
-                return;
-            }
-
-                listaPrestamos.AddRange(prestamoBLL.ConsultarHistorial(txtDni.Text, cmbEstado.Text, txtTitulo.Text, dtpDesde.Value, dtpHasta.Value));
-
-            if (listaPrestamos.Count == 0)
-            {
-                MessageBox.Show(LanguageManager.Instance.GetTraduction("msjErrorFiltros"), LanguageManager.Instance.GetTraduction("Error"), MessageBoxButtons.OK, MessageBoxIcon.Information);
-            }
+        private void RefrescarGrilla()
+        {
             dgvPrestamos.DataSource = null;
             dgvPrestamos.DataSource = listaPrestamos;
             dgvPrestamos.ClearSelection();
@@ -93,21 +104,26 @@ namespace GUI
         {
             txtTitulo.Text = "";
             txtDni.Text = "";
+            cmbEstado.SelectedIndex = -1;
             cmbEstado.Text = "";
-            dtpDesde.Value = DateTime.MinValue;
-            dtpHasta.Value = DateTime.MinValue;
+            dtpDesde.Value = DateTime.Today;
+            dtpHasta.Value = DateTime.Today;
+            dtpDesde.Checked = false;
+            dtpHasta.Checked = false;
 
+            listaPrestamos.Clear();
+            listaPrestamos.AddRange(prestamoBLL.ListarTodosLosPrestamos());
+            RefrescarGrilla();
         }
+
         public void Actualizar(LanguageManager lenguaje)
         {
             lblPrestamos.Text = LanguageManager.Instance.GetTraduction("lblPrestamos");
             lblDesdeFecha.Text = LanguageManager.Instance.GetTraduction("lblDesdeFecha");
             lblHastaFecha.Text = LanguageManager.Instance.GetTraduction("lblHastaFecha");
             lblEstado.Text = LanguageManager.Instance.GetTraduction("lblEstado");
-            lblPrestamos.Text = LanguageManager.Instance.GetTraduction("lblPrestamos");
             btnVolver.Text = LanguageManager.Instance.GetTraduction("btnVolver");
             lblTituloLibro.Text = LanguageManager.Instance.GetTraduction("lblTituloLibro");
-
             btnAplicarFiltro.Text = LanguageManager.Instance.GetTraduction("btnAplicarFiltro");
         }
     }
