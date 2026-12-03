@@ -20,6 +20,7 @@ namespace BLL
         private readonly LibroDAL _libroDal = new LibroDAL();
         private readonly ClienteDAL _clienteDal = new ClienteDAL();
         private readonly PrestamosDAL _prestamoDal = new PrestamosDAL();
+        private readonly ClienteHistorialDAL _clienteHistorialDal = new ClienteHistorialDAL();
 
 
         public void RecalcularDVH_Usuario()
@@ -53,7 +54,7 @@ namespace BLL
                     + prestamo.CodigoInterno
                     + prestamo.FechaProgramada.ToString("yyyy-MM-dd HH:mm:ss")
                     + prestamo.FechaEmision.ToString("yyyy-MM-dd HH:mm:ss")
-                    + prestamo.FechaDevolucionReal?.ToString("yyyy-MM-dd HH:mm:ss") ?? string.Empty
+                    + (prestamo.FechaDevolucionReal?.ToString("yyyy-MM-dd HH:mm:ss") ?? string.Empty)
                     + prestamo.Dni_Cliente.ToString()
                     + prestamo.Dni_Usuario.ToString();
 
@@ -331,6 +332,39 @@ namespace BLL
             };
             RecalcularDVVDeTablaGenerica("Cliente", datos);
         }
+        public void RecalcularDVH_ClienteHistorial()
+        {
+            foreach (var version in _clienteHistorialDal.ListarTodoElHistorial())
+            {
+                _clienteHistorialDal.ActualizarDVH(version.IdHistorial, CalcularDVH_ClienteHistorial(version));
+            }
+        }
+
+        public void RecalcularDVHPendientes_ClienteHistorial()
+        {
+            foreach (var version in _clienteHistorialDal.ListarTodoElHistorial().Where(v => string.IsNullOrEmpty(v.DVH)))
+            {
+                _clienteHistorialDal.ActualizarDVH(version.IdHistorial, CalcularDVH_ClienteHistorial(version));
+            }
+        }
+
+        public void RecalcularDVV_ClienteHistorial()
+        {
+            var lista = _clienteHistorialDal.ListarTodoElHistorial();
+            var datos = new Dictionary<string, List<string>> {
+                { "IdHistorial", lista.Select(x => x.IdHistorial.ToString()).ToList() },
+                { "DNI", lista.Select(x => x.DNI.ToString()).ToList() },
+                { "Nombre", lista.Select(x => x.Nombre ?? string.Empty).ToList() },
+                { "Apellido", lista.Select(x => x.Apellido ?? string.Empty).ToList() },
+                { "Email", lista.Select(x => x.Email ?? string.Empty).ToList() },
+                { "Telefono", lista.Select(x => x.Telefono ?? string.Empty).ToList() },
+                { "FechaCambio", lista.Select(x => x.FechaCambio.ToString("yyyy-MM-dd HH:mm:ss")).ToList() },
+                { "Operacion", lista.Select(x => x.Operacion ?? string.Empty).ToList() },
+                { "Usuario", lista.Select(x => x.Usuario ?? string.Empty).ToList() },
+                { "VersionActiva", lista.Select(x => x.VersionActiva.ToString()).ToList() }
+            };
+            RecalcularDVVDeTablaGenerica("ClienteHistorial", datos);
+        }
 
         private void RecalcularDVVDeTablaGenerica(string nombreTabla, Dictionary<string, List<string>> columnasData)
         {
@@ -505,6 +539,21 @@ namespace BLL
 
             AgregarErroresAlReporteOptimizada("Prestamo", "NroPrestamo", x => x.NroPrestamo.ToString(), x => x.DVH, CalcularDVH_Prestamo, listaPrestamo, colsErrPrestamo, reporteInconsistencias);
 
+            var listaHistorial = _clienteHistorialDal.ListarTodoElHistorial();
+            List<string> colsErrHistorial = new List<string>();
+            if (DigitoVerificador.CalcularDVV(listaHistorial.Select(x => x.IdHistorial.ToString()).ToList()) != (_controlDVDal.ObtenerDVV("ClienteHistorial", "IdHistorial") ?? "0")) colsErrHistorial.Add("IdHistorial");
+            if (DigitoVerificador.CalcularDVV(listaHistorial.Select(x => x.DNI.ToString()).ToList()) != (_controlDVDal.ObtenerDVV("ClienteHistorial", "DNI") ?? "0")) colsErrHistorial.Add("DNI");
+            if (DigitoVerificador.CalcularDVV(listaHistorial.Select(x => x.Nombre ?? string.Empty).ToList()) != (_controlDVDal.ObtenerDVV("ClienteHistorial", "Nombre") ?? "0")) colsErrHistorial.Add("Nombre");
+            if (DigitoVerificador.CalcularDVV(listaHistorial.Select(x => x.Apellido ?? string.Empty).ToList()) != (_controlDVDal.ObtenerDVV("ClienteHistorial", "Apellido") ?? "0")) colsErrHistorial.Add("Apellido");
+            if (DigitoVerificador.CalcularDVV(listaHistorial.Select(x => x.Email ?? string.Empty).ToList()) != (_controlDVDal.ObtenerDVV("ClienteHistorial", "Email") ?? "0")) colsErrHistorial.Add("Email");
+            if (DigitoVerificador.CalcularDVV(listaHistorial.Select(x => x.Telefono ?? string.Empty).ToList()) != (_controlDVDal.ObtenerDVV("ClienteHistorial", "Telefono") ?? "0")) colsErrHistorial.Add("Telefono");
+            if (DigitoVerificador.CalcularDVV(listaHistorial.Select(x => x.FechaCambio.ToString("yyyy-MM-dd HH:mm:ss")).ToList()) != (_controlDVDal.ObtenerDVV("ClienteHistorial", "FechaCambio") ?? "0")) colsErrHistorial.Add("FechaCambio");
+            if (DigitoVerificador.CalcularDVV(listaHistorial.Select(x => x.Operacion ?? string.Empty).ToList()) != (_controlDVDal.ObtenerDVV("ClienteHistorial", "Operacion") ?? "0")) colsErrHistorial.Add("Operacion");
+            if (DigitoVerificador.CalcularDVV(listaHistorial.Select(x => x.Usuario ?? string.Empty).ToList()) != (_controlDVDal.ObtenerDVV("ClienteHistorial", "Usuario") ?? "0")) colsErrHistorial.Add("Usuario");
+            if (DigitoVerificador.CalcularDVV(listaHistorial.Select(x => x.VersionActiva.ToString()).ToList()) != (_controlDVDal.ObtenerDVV("ClienteHistorial", "VersionActiva") ?? "0")) colsErrHistorial.Add("VersionActiva");
+
+            AgregarErroresAlReporteOptimizada("ClienteHistorial", "IdHistorial", x => x.IdHistorial.ToString(), x => x.DVH, CalcularDVH_ClienteHistorial, listaHistorial, colsErrHistorial, reporteInconsistencias);
+
             return reporteInconsistencias;  
         }
         private void AgregarErroresAlReporteOptimizada<T>(
@@ -640,7 +689,11 @@ namespace BLL
         private string CalcularDVH_DetalleVenta(DetalleVenta dv) => DigitoVerificador.CalcularDVH(dv.NroDetalleVenta.ToString() + dv.NroVenta.ToString() + dv.CodigoLibro.ToString() + dv.PrecioUnitario.ToString() + dv.Cantidad.ToString() + dv.Subtotal.ToString());
         private string CalcularDVH_Libro(Libro l) => DigitoVerificador.CalcularDVH(l.CodigoInterno.ToString() + l.ISBN + l.Titulo + l.Autor + l.Categoria + l.Ubicacion + l.Precio.ToString() + l.StockDisponible.ToString() + l.Activo.ToString());
         private string CalcularDVH_Cliente(Cliente c) => DigitoVerificador.CalcularDVH(c.DNI.ToString() + c.Nombre + c.Apellido + c.Telefono + c.Email + c.Activo.ToString());
-        private string CalcularDVH_Prestamo(Prestamo p) => DigitoVerificador.CalcularDVH(p.NroPrestamo.ToString() + p.Estado + p.CodigoInterno + p.FechaProgramada.ToString("yyyy-MM-dd HH:mm:ss") + p.FechaEmision.ToString("yyyy-MM-dd HH:mm:ss") + p.FechaDevolucionReal?.ToString("yyyy-MM-dd HH:mm:ss") ?? string.Empty + p.Dni_Cliente.ToString() + p.Dni_Usuario.ToString());
+        private string CalcularDVH_Prestamo(Prestamo p) => DigitoVerificador.CalcularDVH(p.NroPrestamo.ToString() + p.Estado + p.CodigoInterno + p.FechaProgramada.ToString("yyyy-MM-dd HH:mm:ss") + p.FechaEmision.ToString("yyyy-MM-dd HH:mm:ss") + (p.FechaDevolucionReal?.ToString("yyyy-MM-dd HH:mm:ss") ?? string.Empty) + p.Dni_Cliente.ToString() + p.Dni_Usuario.ToString());
+
+        private string CalcularDVH_ClienteHistorial(ClienteHistorial h) => DigitoVerificador.CalcularDVH(
+            h.DNI.ToString() + (h.Nombre ?? string.Empty) + (h.Apellido ?? string.Empty) + (h.Email ?? string.Empty) + (h.Telefono ?? string.Empty)
+            + h.FechaCambio.ToString("yyyy-MM-dd HH:mm:ss") + (h.Operacion ?? string.Empty) + (h.Usuario ?? string.Empty));
 
         public void RecalcularDVV_General()
         {
@@ -657,6 +710,7 @@ namespace BLL
                 RecalcularDVH_Idioma();
                 RecalcularDVH_Cliente();
                 RecalcularDVH_Prestamo();
+                RecalcularDVH_ClienteHistorial();
 
 
 
@@ -664,6 +718,7 @@ namespace BLL
                 RecalcularDVV_Idioma();
                 RecalcularDVV_Cliente();
                 RecalcularDVV_Prestamo();
+                RecalcularDVV_ClienteHistorial();
                 RecalcularDVV_Perfil();
                 RecalcularDVV_PermisoSimple();
                 RecalcularDVV_Usuario();
