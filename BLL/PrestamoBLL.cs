@@ -1,7 +1,8 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text;
-using BE;   
+using BE;
 using DAL;
 using Servicios;
 
@@ -9,182 +10,137 @@ namespace BLL
 {
     public class PrestamoBLL
     {
+        public const decimal MULTA_DIARIA = 10m;
+
         private readonly LibroBLL libroBLL = new LibroBLL();
         private readonly PrestamosDAL _prestamosDAL = new PrestamosDAL();
         private readonly BitacoraBLL _bitacoraBLL = new BitacoraBLL();
         private readonly DigitoVerificadorBLL _digitoVerificadorBLL = new DigitoVerificadorBLL();
 
-        private decimal MultaDeCliente;
-
         public DateTime CalcularFechaDevolucion(int dias)
         {
-            return DateTime.Now.AddDays(dias);
+            if (dias <= 0)
+                throw new Exception(LanguageManager.Instance.GetTraduction("msjErrorPrestamoDiasInvalidos"));
+
+            return DateTime.Today.AddDays(dias);
         }
 
-        public void CalcularMultaMora(DateTime fechaDevolucion, DateTime fechaActual)
+        public decimal CalcularMultaMora(DateTime fechaProgramada, DateTime fechaReferencia)
         {
-            decimal multaDiaria = 10; // Valor de la multa diaria
-
-            if (fechaActual > fechaDevolucion)
-            {
-                int diasAtraso = (fechaActual - fechaDevolucion).Days;
-                MultaDeCliente += diasAtraso * multaDiaria;
-            }
+            int diasAtraso = (fechaReferencia.Date - fechaProgramada.Date).Days;
+            return diasAtraso > 0 ? diasAtraso * MULTA_DIARIA : 0m;
         }
 
-        public void RegistrarPrestamo(Prestamo prestamo)
+        public int CalcularDiasAtraso(Prestamo prestamo)
         {
-            try
-            {
-                _prestamosDAL.RegistrarPrestamo(prestamo);
-                libroBLL.DescontarStock(Convert.ToInt32(prestamo.CodigoInterno), 1);
-
-                _digitoVerificadorBLL.RecalcularDVH_Prestamo();
-                _digitoVerificadorBLL.RecalcularDVV_Prestamo();
-                _digitoVerificadorBLL.RecalcularDVH_Libro();
-                _digitoVerificadorBLL.RecalcularDVV_Libro();
-
-                // Registrar evento en la bitácora
-                Bitacora bitacora = new Bitacora();
-                bitacora.Login = SessionManager.Instance.UsuarioActual().Username;
-                bitacora.Modulo = "Prestamo";
-                bitacora.Evento = "Prestamo registrado";
-                bitacora.Criticidad = 1;
-                _bitacoraBLL.RegistrarEvento(bitacora);
-            }
-            catch (Exception ex)
-            {
-
-                throw ex;
-            }
-            
+            DateTime referencia = prestamo.FechaDevolucionReal ?? DateTime.Now;
+            int dias = (referencia.Date - prestamo.FechaProgramada.Date).Days;
+            return dias > 0 ? dias : 0;
         }
 
-        public void RegistrarDevolucion(Prestamo prestamo)
+        public decimal CalcularMultaPrestamo(Prestamo prestamo)
         {
-            try
-            {
-                prestamo.FechaDevolucionReal = DateTime.Now;
-
-                ValidarFechaDevolucion(prestamo);
-
-                prestamo.Estado = "Terminado";
-
-                _prestamosDAL.RegistrarDevolucion(prestamo);
-                libroBLL.SumarStock(Convert.ToInt32(prestamo.CodigoInterno),1);
-
-                _digitoVerificadorBLL.RecalcularDVH_Prestamo();
-                _digitoVerificadorBLL.RecalcularDVV_Prestamo();
-                _digitoVerificadorBLL.RecalcularDVH_Libro();
-                _digitoVerificadorBLL.RecalcularDVV_Libro();
-                // Registrar evento en la bitácora
-                Bitacora bitacora = new Bitacora();
-                bitacora.Login = SessionManager.Instance.UsuarioActual().Username;
-                bitacora.Modulo = "Prestamo";
-                bitacora.Evento = "Devolución registrada";
-                bitacora.Criticidad = 1;
-                _bitacoraBLL.RegistrarEvento(bitacora);
-            }
-            catch (Exception ex)
-            {
-
-                throw ex;
-            }
-
-
-            
+            return CalcularMultaMora(prestamo.FechaProgramada, prestamo.FechaDevolucionReal ?? DateTime.Now);
         }
 
-        public List<Prestamo> ConsultarHistorial(string dniCliente,string estado, string titulo, DateTime fechaDesde, DateTime fechaHasta)
+        public int RegistrarPrestamo(Prestamo prestamo)
         {
-            try
-            {
-                List<Prestamo> prestamos = new List<Prestamo>();
-                if (fechaDesde > fechaHasta)
-                {
-                    throw new Exception($"{LanguageManager.Instance.GetTraduction("msjErrorPrestamoFechaDesdeMayor")}");
-                }
-                if (_prestamosDAL.ListarPrestamos(dniCliente, estado, titulo, fechaDesde, fechaHasta).Count > 0)
-                {
-                    prestamos = _prestamosDAL.ListarPrestamos(dniCliente, estado, titulo, fechaDesde, fechaHasta);
-                }
+            if (prestamo.Dni_Cliente <= 0)
+                throw new Exception(LanguageManager.Instance.GetTraduction("msjErrorPrestamoSinCliente"));
+            if (prestamo.FechaProgramada.Date <= DateTime.Today)
+                throw new Exception(LanguageManager.Instance.GetTraduction("msjErrorPrestamoFechaProgramada"));
 
-                return prestamos;
-            }
-            catch (Exception ex)
-            {
+            decimal multaPendiente = ValidarHabilitacionCliente(prestamo.Dni_Cliente);
+            if (multaPendiente > 0)
+                throw new Exception($"{LanguageManager.Instance.GetTraduction("msjErrorPrestamoClienteInhabilitado")} {multaPendiente:N2}");
 
-                throw ex;
-            }
-            
+            int codigoInterno = Convert.ToInt32(prestamo.CodigoInterno);
+            if (libroBLL.ConsultarStock(codigoInterno) < 1)
+                throw new Exception(LanguageManager.Instance.GetTraduction("msjNoHayEjemplares"));
+
+            prestamo.Estado = "Pendiente";
+            int nroPrestamo = _prestamosDAL.RegistrarPrestamo(prestamo);
+            prestamo.NroPrestamo = nroPrestamo;
+            libroBLL.DescontarStock(codigoInterno, 1);
+
+            _digitoVerificadorBLL.RecalcularDVH_Prestamo();
+            _digitoVerificadorBLL.RecalcularDVV_Prestamo();
+            _digitoVerificadorBLL.RecalcularDVH_Libro();
+            _digitoVerificadorBLL.RecalcularDVV_Libro();
+
+            Bitacora bitacora = new Bitacora();
+            bitacora.Login = SessionManager.Instance.UsuarioActual().Username;
+            bitacora.Modulo = "Prestamo";
+            bitacora.Evento = $"Prestamo {nroPrestamo} registrado";
+            bitacora.Criticidad = 1;
+            _bitacoraBLL.RegistrarEvento(bitacora);
+
+            return nroPrestamo;
+        }
+
+       public decimal RegistrarDevolucion(Prestamo prestamo)
+        {
+            if (prestamo == null || prestamo.Estado != "Pendiente")
+                throw new Exception(LanguageManager.Instance.GetTraduction("msjErrorDevolucionNoPendiente"));
+
+            prestamo.FechaDevolucionReal = DateTime.Now;
+            decimal multa = CalcularMultaPrestamo(prestamo);
+            prestamo.Estado = "Terminado";
+
+            _prestamosDAL.RegistrarDevolucion(prestamo);
+            libroBLL.SumarStock(Convert.ToInt32(prestamo.CodigoInterno), 1);
+
+            _digitoVerificadorBLL.RecalcularDVH_Prestamo();
+            _digitoVerificadorBLL.RecalcularDVV_Prestamo();
+            _digitoVerificadorBLL.RecalcularDVH_Libro();
+            _digitoVerificadorBLL.RecalcularDVV_Libro();
+
+            Bitacora bitacora = new Bitacora();
+            bitacora.Login = SessionManager.Instance.UsuarioActual().Username;
+            bitacora.Modulo = "Prestamo";
+            bitacora.Evento = multa > 0
+                ? $"Devolución atrasada del prestamo {prestamo.NroPrestamo}. Multa: {multa:N2}"
+                : $"Devolución registrada del prestamo {prestamo.NroPrestamo}";
+            bitacora.Criticidad = multa > 0 ? 2 : 1;
+            _bitacoraBLL.RegistrarEvento(bitacora);
+
+            return multa;
+        }
+
+        public List<Prestamo> ConsultarHistorial(string dniCliente, string estado, string titulo, DateTime fechaDesde, DateTime fechaHasta)
+        {
+            if (fechaDesde > fechaHasta)
+                throw new Exception(LanguageManager.Instance.GetTraduction("msjErrorPrestamoFechaDesdeMayor"));
+
+            if (!string.IsNullOrWhiteSpace(dniCliente) && !int.TryParse(dniCliente.Trim(), out _))
+                throw new Exception(LanguageManager.Instance.GetTraduction("ErrorValidacionDNI"));
+
+            return _prestamosDAL.ListarPrestamos(dniCliente?.Trim(), estado, titulo, fechaDesde, fechaHasta);
         }
 
         public Prestamo RetornarPrestamo(int nroPrestamo)
         {
-            
             return _prestamosDAL.RetornarPrestamo(nroPrestamo);
-        }
-
-        public void ValidarFechaDevolucion(Prestamo prestamo)
-        {
-            if (prestamo.FechaDevolucionReal > prestamo.FechaProgramada)
-            {
-                throw new Exception($"{LanguageManager.Instance.GetTraduction("msjErrorPrestamoFechaDevolucion")}");
-            }
         }
 
         public decimal ValidarHabilitacionCliente(int dniCliente)
         {
-            try
-            {
-                MultaDeCliente = 0;
-
-                List<Prestamo> prestamos = _prestamosDAL.ListarPrestamosActivosCliente(dniCliente);
-
-                foreach (Prestamo prestamo in prestamos)
-                {
-                    CalcularMultaMora(prestamo.FechaProgramada, prestamo.FechaDevolucionReal ?? DateTime.MinValue);
-                }
-
-                return MultaDeCliente;
-                
-            }
-            catch (Exception ex)
-            {
-
-                throw ex;
-            }
-            
+            return ListarPrestamosVencidos(dniCliente).Sum(p => CalcularMultaPrestamo(p));
         }
 
-        public void HabilitarCliente(int dniCliente)
+        public List<Prestamo> ListarPrestamosVencidos(int dniCliente)
         {
-            try
-            {
-                List<Prestamo> prestamos = _prestamosDAL.ListarPrestamosActivosCliente(dniCliente);
-                foreach (Prestamo prestamo in prestamos)
-                {
-                    prestamo.Estado = "Terminado";
-                    _prestamosDAL.RegistrarDevolucion(prestamo);
-                }
-                _digitoVerificadorBLL.RecalcularDVH_Prestamo();
-                _digitoVerificadorBLL.RecalcularDVV_Prestamo();
-            }
-            catch (Exception ex)
-            {
-                throw ex;
-            }
-
+            return _prestamosDAL.ListarPrestamosActivosCliente(dniCliente)
+                .Where(p => p.FechaProgramada.Date < DateTime.Today)
+                .ToList();
         }
 
         public List<Prestamo> ListarPrestamosCliente(int dniCliente)
         {
-            
-
-            return _prestamosDAL.ListarPrestamosCliente(dniCliente); ; // Retorna una lista vacía como ejemplo
+            return _prestamosDAL.ListarPrestamosCliente(dniCliente);
         }
 
-       public List<Prestamo> ListarPrestamosPendientes()
+        public List<Prestamo> ListarPrestamosPendientes()
         {
             return _prestamosDAL.ListarPrestamosPendientes("Pendiente");
         }
