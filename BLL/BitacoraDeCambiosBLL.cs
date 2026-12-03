@@ -79,35 +79,48 @@ namespace BLL
                 throw new Exception(LanguageManager.Instance.GetTraduction("ClienteHistError4") ?? "Error al actualizar el DVH del historial de clientes.", ex);
             }
         }
-
         public void ActivarVersionCliente(ClienteHistorial historialSeleccionado, string usuarioLogueado)
         {
-            int DniHistorialSeleccionado = historialSeleccionado.DNI;
-            ClienteHistorial historialExistente = _dal.ObtenerVersionHistorial(DniHistorialSeleccionado); 
+            if (historialSeleccionado == null)
+                throw new Exception(LanguageManager.Instance.GetTraduction("AtencionUsuarioActivarVersion"));
+
+            ClienteHistorial version = _dal.ObtenerVersionHistorial(historialSeleccionado.IdHistorial);
+            if (version == null)
+                throw new Exception(LanguageManager.Instance.GetTraduction("ClienteHistVersionNoExiste"));
+
+            if (version.VersionActiva)
+                throw new Exception(LanguageManager.Instance.GetTraduction("ClienteHistVersionVigente"));
+
+            Cliente actual = _clienteBLL.RetornarCliente(version.DNI.ToString());
+            if (actual != null && actual.Activo == 1 && MismosDatos(actual, version))
+                throw new Exception(LanguageManager.Instance.GetTraduction("ClienteHistSinCambios"));
 
             Cliente clienteActualizado = new Cliente
             {
-                DNI = DniHistorialSeleccionado,
-                Nombre = historialSeleccionado.Nombre,
-                Apellido = historialSeleccionado.Apellido,
-                Email = historialSeleccionado.Email,
-                Telefono = historialSeleccionado.Telefono
+                DNI = version.DNI,
+                Nombre = version.Nombre,
+                Apellido = version.Apellido,
+                Email = version.Email,
+                Telefono = version.Telefono,
+                Activo = 1
             };
 
             _clienteBLL.ActivarVersionCliente(clienteActualizado, usuarioLogueado);
 
-
             Bitacora bitacora = new Bitacora();
             bitacora.Login = SessionManager.Instance.UsuarioActual().Username;
             bitacora.Modulo = "Cliente";
-            bitacora.Evento = $"Activación de versión del cliente: {historialExistente.DNI}";
+            bitacora.Evento = $"Activación de la versión {version.IdHistorial} del cliente {version.DNI}";
             bitacora.Criticidad = 1;
             _bitacoraBLL.RegistrarEvento(bitacora);
+        }
 
-            _digitoVerificadorBLL.RecalcularDVH_Cliente();
-            _digitoVerificadorBLL.RecalcularDVV_Cliente();
-            //_digitoVerificadorBLL.RecalcularDVH_ClienteHistorial();
-            //_digitoVerificadorBLL.RecalcularDVV_ClienteHistorial();
+        private static bool MismosDatos(Cliente actual, ClienteHistorial version)
+        {
+            return string.Equals(actual.Nombre ?? "", version.Nombre ?? "", StringComparison.Ordinal)
+                && string.Equals(actual.Apellido ?? "", version.Apellido ?? "", StringComparison.Ordinal)
+                && string.Equals(actual.Email ?? "", version.Email ?? "", StringComparison.Ordinal)
+                && string.Equals(actual.Telefono ?? "", version.Telefono ?? "", StringComparison.Ordinal);
         }
     }
 }
