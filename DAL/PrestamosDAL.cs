@@ -55,12 +55,13 @@ namespace DAL
         }
 
         
-        public void RegistrarPrestamo(Prestamo prestamo)
+        public int RegistrarPrestamo(Prestamo prestamo)
         {
             try
             {
                 _sqlcommand.CommandText = "INSERT INTO Prestamo (Estado, CodigoInterno, FechaProgramada, FechaEmision, Dni_Cliente, Dni_Usuario) " +
-                                          "VALUES (@Estado, @CodigoInterno, @FechaProgramada, @FechaEmision, @Dni_Cliente, @Dni_Usuario)";
+                                          "VALUES (@Estado, @CodigoInterno, @FechaProgramada, @FechaEmision, @Dni_Cliente, @Dni_Usuario); " +
+                                          "SELECT CAST(SCOPE_IDENTITY() AS int);";
                 _sqlcommand.Parameters.Clear();
                 _sqlcommand.Parameters.AddWithValue("@Estado", prestamo.Estado);
                 _sqlcommand.Parameters.AddWithValue("@CodigoInterno", prestamo.CodigoInterno);
@@ -69,7 +70,8 @@ namespace DAL
                 _sqlcommand.Parameters.AddWithValue("@Dni_Cliente", prestamo.Dni_Cliente);
                 _sqlcommand.Parameters.AddWithValue("@Dni_Usuario", prestamo.Dni_Usuario);
                 _sqlserver.Open();
-                _sqlcommand.ExecuteNonQuery();
+                object resultado = _sqlcommand.ExecuteScalar();
+                return resultado == null || resultado == DBNull.Value ? 0 : Convert.ToInt32(resultado);
             }
             catch (Exception ex)
             {
@@ -77,6 +79,7 @@ namespace DAL
             }
             finally
             {
+                _sqlcommand.Parameters.Clear();
                 if (_sqlserver.State == System.Data.ConnectionState.Open)
                     _sqlserver.Close();
             }
@@ -115,30 +118,30 @@ namespace DAL
 
                 if (!string.IsNullOrWhiteSpace(dniCliente))
                 {
-                    filtros.Add("Dni_Cliente = @Dni_Cliente");
+                    filtros.Add("P.Dni_Cliente = @Dni_Cliente");
                     _sqlcommand.Parameters.AddWithValue("@Dni_Cliente", dniCliente);
                 }
 
                 if (!string.IsNullOrWhiteSpace(estado))
                 {
-                    filtros.Add("Estado = @estado");
+                    filtros.Add("P.Estado = @estado");
                     _sqlcommand.Parameters.AddWithValue("@estado", estado);
                 }
 
 
                 if (!string.IsNullOrWhiteSpace(titulo))
                 {
-                    filtros.Add("T.Titulo LIKE @Titulo)");
+                    filtros.Add("L.Titulo LIKE @Titulo");
 
                     _sqlcommand.Parameters.AddWithValue("@Titulo", "%" + titulo + "%");
                 }
 
                 if (fechaInicial != DateTime.MinValue && fechaFinal != DateTime.MinValue)
                 {
-                    filtros.Add("FechaEmision BETWEEN @FechaInicial AND @FechaFinal");
+                    filtros.Add("P.FechaEmision BETWEEN @FechaInicial AND @FechaFinal");
 
-                    _sqlcommand.Parameters.AddWithValue("@FechaInicial", fechaInicial);
-                    _sqlcommand.Parameters.AddWithValue("@FechaFinal", fechaFinal);
+                    _sqlcommand.Parameters.AddWithValue("@FechaInicial", fechaInicial.Date);
+                    _sqlcommand.Parameters.AddWithValue("@FechaFinal", fechaFinal.Date.AddDays(1).AddTicks(-1));
                 }
 
                 string query = "SELECT p.*, l.Titulo AS TituloLibro FROM Prestamo P INNER JOIN Libro L ON L.CodigoInterno = P.CodigoInterno ";
@@ -147,6 +150,7 @@ namespace DAL
                 {
                     query += " WHERE " + string.Join(" AND ", filtros);
                 }
+                query += " ORDER BY P.FechaEmision DESC";
 
                 _sqlcommand.CommandText = query;
                 _sqlserver.Open();
@@ -197,7 +201,7 @@ namespace DAL
                     FROM Prestamo AS p
                     INNER JOIN Libro AS l ON l.CodigoInterno = p.CodigoInterno
                     WHERE p.Dni_Cliente = @Dni_Cliente
-                      AND l.Titulo LIKE @Titulo";
+                    ORDER BY p.FechaEmision DESC";
                 _sqlcommand.Parameters.Clear();
                 _sqlcommand.Parameters.AddWithValue("@Dni_Cliente", dniCliente);
                 _sqlserver.Open();
