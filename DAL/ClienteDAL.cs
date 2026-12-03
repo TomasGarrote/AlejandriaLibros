@@ -2,26 +2,39 @@
 using System.Collections.Generic;
 using System.Text;
 using BE;
+using Microsoft.Data.SqlClient;
 
 namespace DAL
 {
     public class ClienteDAL : AbstractDAL<Cliente>
     {
-        public void RegistrarCliente(Cliente cliente)
+        private void EstablecerContexto(string tipoOperacion, string usuarioActual, SqlTransaction? transaccion = null)
+        {
+            using (SqlCommand cmd = new SqlCommand(@"
+                EXEC sp_set_session_context @key = N'TipoOperacionCliente', @value = @TipoOp;
+                EXEC sp_set_session_context @key = N'UsuarioActual', @value = @Usuario;", _sqlserver, transaccion))
+            {
+                cmd.Parameters.AddWithValue("@TipoOp", tipoOperacion);
+                cmd.Parameters.AddWithValue("@Usuario", string.IsNullOrWhiteSpace(usuarioActual) ? "Sistema" : usuarioActual);
+                cmd.ExecuteNonQuery();
+            }
+        }
+
+        public void RegistrarCliente(Cliente cliente, string usuarioActual)
         {
             try
             {
                 _sqlcommand.CommandText = @"INSERT INTO Cliente (Dni, Nombre, Apellido, Telefono, Email, Activo)
                         VALUES (@dni, @nombre, @apellido, @telefono, @email, @activo)";
-
+                _sqlcommand.Parameters.Clear();
                 _sqlcommand.Parameters.AddWithValue("@dni", cliente.DNI);
                 _sqlcommand.Parameters.AddWithValue("@nombre", cliente.Nombre);
                 _sqlcommand.Parameters.AddWithValue("@apellido", cliente.Apellido);
-                _sqlcommand.Parameters.AddWithValue("@telefono", cliente.Telefono);
-                _sqlcommand.Parameters.AddWithValue("@email", cliente.Email);
-                _sqlcommand.Parameters.AddWithValue("@activo", cliente.Activo);
-
+                _sqlcommand.Parameters.AddWithValue("@telefono", (object)cliente.Telefono ?? DBNull.Value);
+                _sqlcommand.Parameters.AddWithValue("@email", (object)cliente.Email ?? DBNull.Value);
+                _sqlcommand.Parameters.AddWithValue("@activo", 1);
                 _sqlserver.Open();
+                EstablecerContexto("Alta", usuarioActual);
                 _sqlcommand.ExecuteNonQuery();
             }
             catch
@@ -34,7 +47,8 @@ namespace DAL
                 _sqlserver.Close();
             }
         }
-        public void ModificarCliente(Cliente cliente)
+
+        public void ModificarCliente(Cliente cliente, string tipoOperacion, string usuarioActual)
         {
             try
             {
@@ -45,10 +59,11 @@ namespace DAL
                 _sqlcommand.Parameters.AddWithValue("@dni", cliente.DNI);
                 _sqlcommand.Parameters.AddWithValue("@nombre", cliente.Nombre);
                 _sqlcommand.Parameters.AddWithValue("@apellido", cliente.Apellido);
-                _sqlcommand.Parameters.AddWithValue("@telefono", cliente.Telefono);
-                _sqlcommand.Parameters.AddWithValue("@email", cliente.Email);
+                _sqlcommand.Parameters.AddWithValue("@telefono", (object)cliente.Telefono ?? DBNull.Value);
+                _sqlcommand.Parameters.AddWithValue("@email", (object)cliente.Email ?? DBNull.Value);
                 _sqlcommand.Parameters.AddWithValue("@activo", cliente.Activo);
                 _sqlserver.Open();
+                EstablecerContexto(tipoOperacion, usuarioActual);
                 _sqlcommand.ExecuteNonQuery();
             }
             catch
@@ -61,7 +76,8 @@ namespace DAL
                 _sqlserver.Close();
             }
         }
-        public void BorrarCliente(string Dni)
+
+        public void BorrarCliente(string Dni, string usuarioActual)
         {
             try
             {
@@ -69,6 +85,7 @@ namespace DAL
                 _sqlcommand.Parameters.Clear();
                 _sqlcommand.Parameters.AddWithValue("@dni", Dni);
                 _sqlserver.Open();
+                EstablecerContexto("Baja", usuarioActual);
                 _sqlcommand.ExecuteNonQuery();
             }
             catch
@@ -77,6 +94,7 @@ namespace DAL
             }
             finally
             {
+                _sqlcommand.Parameters.Clear();
                 _sqlserver.Close();
             }
         }
@@ -100,8 +118,8 @@ namespace DAL
                             DNI = reader.GetInt32(0),
                             Nombre = reader.GetString(1),
                             Apellido = reader.GetString(2),
-                            Telefono = reader.GetString(3),
-                            Email = reader.GetString(4),
+                            Telefono = reader.IsDBNull(3) ? string.Empty : reader.GetString(3),
+                            Email = reader.IsDBNull(4) ? string.Empty : reader.GetString(4),
                             Activo = reader.GetInt32(5)
                         });
                     }
@@ -138,8 +156,8 @@ namespace DAL
                             DNI = reader.GetInt32(0),
                             Nombre = reader.GetString(1),
                             Apellido = reader.GetString(2),
-                            Telefono = reader.GetString(3),
-                            Email = reader.GetString(4),
+                            Telefono = reader.IsDBNull(3) ? string.Empty : reader.GetString(3),
+                            Email = reader.IsDBNull(4) ? string.Empty : reader.GetString(4),
                             Activo = reader.GetInt32(5),
                             DVH = reader.IsDBNull(6) ? string.Empty : reader.GetString(6)
                         });
@@ -178,8 +196,8 @@ namespace DAL
                             DNI = reader.GetInt32(0),
                             Nombre = reader.GetString(1),
                             Apellido = reader.GetString(2),
-                            Telefono = reader.GetString(3),
-                            Email = reader.GetString(4),
+                            Telefono = reader.IsDBNull(3) ? string.Empty : reader.GetString(3),
+                            Email = reader.IsDBNull(4) ? string.Empty : reader.GetString(4),
                             Activo = reader.GetInt32(5),
                             DVH = reader.IsDBNull(6) ? string.Empty : reader.GetString(6)
                         };
@@ -206,36 +224,39 @@ namespace DAL
                 _sqlserver.Open();
                 using (var transaction = _sqlserver.BeginTransaction())
                 {
-                    _sqlcommand.Connection = _sqlserver;
-                    _sqlcommand.Transaction = transaction;
+                    try
+                    {
+                        EstablecerContexto(tipoOperacion, usuarioActual, transaction);
 
-                    _sqlcommand.CommandText = @"
-                EXEC sp_set_session_context @key = N'TipoOperacionCliente', @value = @TipoOp;
-                EXEC sp_set_session_context @key = N'UsuarioActual', @value = @Usuario;
-            ";
-                    _sqlcommand.Parameters.Clear();
-                    _sqlcommand.Parameters.AddWithValue("@TipoOp", tipoOperacion);
-                    _sqlcommand.Parameters.AddWithValue("@Usuario", usuarioActual);
-                    _sqlcommand.ExecuteNonQuery();
+                        _sqlcommand.Connection = _sqlserver;
+                        _sqlcommand.Transaction = transaction;
+                        _sqlcommand.CommandText = @"
+                            IF EXISTS (SELECT 1 FROM Cliente WHERE Dni = @Dni)
+                                UPDATE Cliente
+                                SET Nombre = @Nombre,
+                                    Apellido = @Apellido,
+                                    Email = @Email,
+                                    Telefono = @Telefono,
+                                    Activo = 1
+                                WHERE Dni = @Dni;
+                            ELSE
+                                INSERT INTO Cliente (Dni, Nombre, Apellido, Telefono, Email, Activo)
+                                VALUES (@Dni, @Nombre, @Apellido, @Telefono, @Email, 1);";
+                        _sqlcommand.Parameters.Clear();
+                        _sqlcommand.Parameters.AddWithValue("@Nombre", cliente.Nombre);
+                        _sqlcommand.Parameters.AddWithValue("@Apellido", cliente.Apellido);
+                        _sqlcommand.Parameters.AddWithValue("@Email", (object)cliente.Email ?? DBNull.Value);
+                        _sqlcommand.Parameters.AddWithValue("@Telefono", (object)cliente.Telefono ?? DBNull.Value);
+                        _sqlcommand.Parameters.AddWithValue("@Dni", cliente.DNI);
+                        _sqlcommand.ExecuteNonQuery();
 
-                    _sqlcommand.CommandText = @"
-                UPDATE Cliente 
-                SET Nombre = @Nombre, 
-                    Apellido = @Apellido, 
-                    Email = @Email, 
-                    Telefono = @Telefono
-                WHERE Dni = @Dni;
-            ";
-                    _sqlcommand.Parameters.Clear();
-                    _sqlcommand.Parameters.AddWithValue("@Nombre", cliente.Nombre);
-                    _sqlcommand.Parameters.AddWithValue("@Apellido", cliente.Apellido);
-                    _sqlcommand.Parameters.AddWithValue("@Email", (object)cliente.Email ?? DBNull.Value);
-                    _sqlcommand.Parameters.AddWithValue("@Telefono", (object)cliente.Telefono ?? DBNull.Value);
-                    _sqlcommand.Parameters.AddWithValue("@Dni", cliente.DNI);
-
-                    _sqlcommand.ExecuteNonQuery();
-
-                    transaction.Commit();
+                        transaction.Commit();
+                    }
+                    catch
+                    {
+                        transaction.Rollback();
+                        throw;
+                    }
                 }
             }
             catch (Exception ex)
@@ -244,10 +265,12 @@ namespace DAL
             }
             finally
             {
+                _sqlcommand.Transaction = null;
                 _sqlcommand.Parameters.Clear();
                 _sqlserver.Close();
             }
         }
+
         public void ActualizarDVH(int dni, string dvhCalculado)
         {
             try
