@@ -80,15 +80,21 @@ namespace GUI
 
                 var existente = carrito.FirstOrDefault(d => d.CodigoLibro == libro.CodigoInterno);
 
-                if(existente != null) existente.Cantidad += cantidad;
-
-                carrito.Add(new DetalleVenta
+                if (existente != null)
                 {
-                    CodigoLibro = libro.CodigoInterno,
-                    TituloLibro = libro.Titulo,
-                    Cantidad = cantidad,
-                    PrecioUnitario = libro.Precio
-                });
+                    existente.Cantidad += cantidad;
+                    carrito.ResetBindings();
+                }
+                else
+                {
+                    carrito.Add(new DetalleVenta
+                    {
+                        CodigoLibro = libro.CodigoInterno,
+                        TituloLibro = libro.Titulo,
+                        Cantidad = cantidad,
+                        PrecioUnitario = libro.Precio
+                    });
+                }
 
                 btnConfirmar.Enabled = true;
                 dgvCarrito.DataSource = carrito;
@@ -209,7 +215,6 @@ namespace GUI
             }
         }
 
-        // CU-005: Generar Comprobante
         private void btnComprobante_Click(object sender, EventArgs e)
         {
         }
