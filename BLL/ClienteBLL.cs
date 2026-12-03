@@ -25,62 +25,82 @@ namespace BLL
 
         public void CrearCliente(Cliente cliente)
         {
-            clienteDAL.RegistrarCliente(cliente);
+            string usuario = UsuarioActual();
+            Cliente existente = clienteDAL.RetornarCliente(cliente.DNI.ToString());
 
-            _digitoVerificadorBLL.RecalcularDVH_Cliente();
-            _digitoVerificadorBLL.RecalcularDVV_Cliente();
+            if (existente != null && existente.Activo == 1)
+                throw new Exception(LanguageManager.Instance.GetTraduction("ClienteExistente"));
 
-            Bitacora bitacora = new Bitacora();
-            bitacora.Login = SessionManager.Instance.UsuarioActual().Username;
-            bitacora.Modulo = "Cliente";
-            bitacora.Evento = "Cliente creado";
-            bitacora.Criticidad = 1;
-            _bitacoraBLL.RegistrarEvento(bitacora);
+            if (existente != null)
+            {
+                cliente.Activo = 1;
+                clienteDAL.ModificarCliente(cliente, "Alta", usuario);
+            }
+            else
+            {
+                clienteDAL.RegistrarCliente(cliente, usuario);
+            }
+
+            RecalcularIntegridad();
+            RegistrarEvento("Cliente creado");
         }
+
         public void ModificarCliente(Cliente cliente)
         {
-            clienteDAL.ModificarCliente(cliente);
+            cliente.Activo = 1;
+            clienteDAL.ModificarCliente(cliente, "Modificacion", UsuarioActual());
 
-            _digitoVerificadorBLL.RecalcularDVH_Cliente();
-            _digitoVerificadorBLL.RecalcularDVV_Cliente();
-
-            Bitacora bitacora = new Bitacora();
-            bitacora.Login = SessionManager.Instance.UsuarioActual().Username;
-            bitacora.Modulo = "Cliente";
-            bitacora.Evento = "Cliente modificado";
-            bitacora.Criticidad = 1;
-            _bitacoraBLL.RegistrarEvento(bitacora);
+            RecalcularIntegridad();
+            RegistrarEvento("Cliente modificado");
         }
+
         public void BorrarCliente(string Dni)
         {
-            clienteDAL.BorrarCliente(Dni);
+            clienteDAL.BorrarCliente(Dni, UsuarioActual());
 
-            _digitoVerificadorBLL.RecalcularDVH_Cliente();
-            _digitoVerificadorBLL.RecalcularDVV_Cliente();
-
-            Bitacora bitacora = new Bitacora();
-            bitacora.Login = SessionManager.Instance.UsuarioActual().Username;
-            bitacora.Modulo = "Cliente";
-            bitacora.Evento = "Cliente Borrado";
-            bitacora.Criticidad = 1;
-            _bitacoraBLL.RegistrarEvento(bitacora);
+            RecalcularIntegridad();
+            RegistrarEvento("Cliente Borrado");
         }
+
         public void ActivarVersionCliente(Cliente clienteActualizado, string usuarioLogueado)
         {
             try
             {
-
                 if (string.IsNullOrWhiteSpace(usuarioLogueado))
                 {
                     throw new ArgumentException("El usuario logueado es obligatorio para registrar la activación.");
                 }
 
                 clienteDAL.ActualizarConContexto(clienteActualizado, "Activacion", usuarioLogueado);
+                RecalcularIntegridad();
             }
             catch (Exception ex)
             {
-                throw new Exception(LanguageManager.Instance.GetTraduction("ClienteActivarError") ?? "Error al activar la versión del cliente: " + ex.Message, ex);
+                throw new Exception(LanguageManager.Instance.GetTraduction("ClienteActivarError") + " " + ex.Message, ex);
             }
+        }
+
+        private void RecalcularIntegridad()
+        {
+            _digitoVerificadorBLL.RecalcularDVH_Cliente();
+            _digitoVerificadorBLL.RecalcularDVV_Cliente();
+            _digitoVerificadorBLL.RecalcularDVHPendientes_ClienteHistorial();
+            _digitoVerificadorBLL.RecalcularDVV_ClienteHistorial();
+        }
+
+        private string UsuarioActual()
+        {
+            return SessionManager.Instance.UsuarioActual().Username;
+        }
+
+        private void RegistrarEvento(string evento)
+        {
+            Bitacora bitacora = new Bitacora();
+            bitacora.Login = UsuarioActual();
+            bitacora.Modulo = "Cliente";
+            bitacora.Evento = evento;
+            bitacora.Criticidad = 1;
+            _bitacoraBLL.RegistrarEvento(bitacora);
         }
     }
 }
