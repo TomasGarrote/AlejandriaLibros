@@ -1,5 +1,4 @@
 ﻿using BE;
-using iTextSharp.text;
 using Microsoft.Data.SqlClient;
 using System;
 using System.Collections.Generic;
@@ -32,15 +31,15 @@ namespace DAL
                         {
                             IdHistorial = reader.GetInt32(0),
                             DNI = reader.GetInt32(1),
-                            Nombre = reader.GetString(2),
-                            Apellido = reader.GetString(3),
+                            Nombre = reader.IsDBNull(2) ? string.Empty : reader.GetString(2),
+                            Apellido = reader.IsDBNull(3) ? string.Empty : reader.GetString(3),
                             Email = reader.IsDBNull(4) ? null : reader.GetString(4),
                             Telefono = reader.IsDBNull(5) ? null : reader.GetString(5),
                             FechaCambio = reader.GetDateTime(6),
-                            Operacion = reader.GetString(7),
-                            Usuario = reader.GetString(8),
+                            Operacion = reader.IsDBNull(7) ? string.Empty : reader.GetString(7),
+                            Usuario = reader.IsDBNull(8) ? string.Empty : reader.GetString(8),
                             VersionActiva = reader.GetBoolean(9),
-                            DVH = reader.GetString(10)
+                            DVH = reader.IsDBNull(10) ? string.Empty : reader.GetString(10)
                         });
                     }
                 }
@@ -104,15 +103,15 @@ namespace DAL
                         {
                             IdHistorial = reader.GetInt32(0),
                             DNI = reader.GetInt32(1),
-                            Nombre = reader.GetString(2),
-                            Apellido = reader.GetString(3),
+                            Nombre = reader.IsDBNull(2) ? string.Empty : reader.GetString(2),
+                            Apellido = reader.IsDBNull(3) ? string.Empty : reader.GetString(3),
                             Email = reader.IsDBNull(4) ? null : reader.GetString(4),
                             Telefono = reader.IsDBNull(5) ? null : reader.GetString(5),
                             FechaCambio = reader.GetDateTime(6),
-                            Operacion = reader.GetString(7),
-                            Usuario = reader.GetString(8),
+                            Operacion = reader.IsDBNull(7) ? string.Empty : reader.GetString(7),
+                            Usuario = reader.IsDBNull(8) ? string.Empty : reader.GetString(8),
                             VersionActiva = reader.GetBoolean(9),
-                            DVH = reader.GetString(10)
+                            DVH = reader.IsDBNull(10) ? string.Empty : reader.GetString(10)
                         });
                     }
                 }
@@ -170,20 +169,21 @@ namespace DAL
 
                 using (SqlDataReader reader = _sqlcommand.ExecuteReader())
                 {
-                    ClienteHistorial clienteHistorial = new ClienteHistorial();
+                    ClienteHistorial clienteHistorial = null;
                     while (reader.Read())
                     {
+                        clienteHistorial = new ClienteHistorial();
                         clienteHistorial.IdHistorial = reader.GetInt32(0);
                         clienteHistorial.DNI = reader.GetInt32(1);
-                        clienteHistorial.Nombre = reader.GetString(2);
-                        clienteHistorial.Apellido = reader.GetString(3);
+                        clienteHistorial.Nombre = reader.IsDBNull(2) ? string.Empty : reader.GetString(2);
+                        clienteHistorial.Apellido = reader.IsDBNull(3) ? string.Empty : reader.GetString(3);
                         clienteHistorial.Email = reader.IsDBNull(4) ? null : reader.GetString(4);
                         clienteHistorial.Telefono = reader.IsDBNull(5) ? null : reader.GetString(5);
                         clienteHistorial.FechaCambio = reader.GetDateTime(6);
-                        clienteHistorial.Operacion = reader.GetString(7);
-                        clienteHistorial.Usuario = reader.GetString(8);
+                        clienteHistorial.Operacion = reader.IsDBNull(7) ? string.Empty : reader.GetString(7);
+                        clienteHistorial.Usuario = reader.IsDBNull(8) ? string.Empty : reader.GetString(8);
                         clienteHistorial.VersionActiva = reader.GetBoolean(9);
-                        clienteHistorial.DVH = reader.GetString(10);
+                        clienteHistorial.DVH = reader.IsDBNull(10) ? string.Empty : reader.GetString(10);
                     }
                     return clienteHistorial;
                 }
