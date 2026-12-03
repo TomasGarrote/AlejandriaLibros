@@ -95,21 +95,30 @@ namespace GUI
 
         private void AplicarPermisos()
         {
-            btnUsuarios.Visible = Tiene(PERMISO_USUARIOS);
-            btnPerfiles.Visible = Tiene(PERMISO_PERFILES);
-            btnBackUp.Visible = Tiene(PERMISO_RESPALDOS);
-            btnRestore.Visible = Tiene(PERMISO_RESPALDOS);
-            btnBitacora.Visible = Tiene(PERMISO_BITACORA);
-            btnDigitoVerificador.Visible = Tiene(PERMISO_DV);
-            btnAdmin.Visible = btnUsuarios.Visible || btnPerfiles.Visible || btnBackUp.Visible || btnBitacora.Visible || btnDigitoVerificador.Visible;
-
-            btnVentas.Visible = Tiene(PERMISO_VENTAS);
-
-            btnCliente.Visible = Tiene(PERMISO_MAESTROS);
-            btnBitacoraCambios.Visible = Tiene(PERMISO_BITACORA_CAMBIOS);
-            btnMaestro.Visible = btnCliente.Visible || btnBitacoraCambios.Visible;
-
+            bool usuarios = Tiene(PERMISO_USUARIOS);
+            bool perfiles = Tiene(PERMISO_PERFILES);
+            bool respaldos = Tiene(PERMISO_RESPALDOS);
+            bool bitacora = Tiene(PERMISO_BITACORA);
+            bool digitos = Tiene(PERMISO_DV);
+            bool ventas = Tiene(PERMISO_VENTAS);
+            bool maestros = Tiene(PERMISO_MAESTROS);
+            bool bitacoraCambios = Tiene(PERMISO_BITACORA_CAMBIOS);
             bool prestamos = Tiene(PERMISO_PRESTAMOS);
+
+            btnUsuarios.Visible = usuarios;
+            btnPerfiles.Visible = perfiles;
+            btnBackUp.Visible = respaldos;
+            btnRestore.Visible = respaldos;
+            btnBitacora.Visible = bitacora;
+            btnDigitoVerificador.Visible = digitos;
+            btnAdmin.Visible = usuarios || perfiles || respaldos || bitacora || digitos;
+
+            btnVentas.Visible = ventas;
+
+            btnCliente.Visible = maestros;
+            btnBitacoraCambios.Visible = bitacoraCambios;
+            btnMaestro.Visible = maestros || bitacoraCambios;
+
             btnPrestamosDesplegable.Visible = prestamos;
             btnPrestamo.Visible = prestamos;
             btnDevolucion.Visible = prestamos;
