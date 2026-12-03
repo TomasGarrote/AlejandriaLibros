@@ -99,7 +99,7 @@ namespace GUI
                                 Apellido = txtApe.Text,
                                 Telefono = txtTelefono.Text,
                                     Email = txtEmail.Text,
-                                    Activo = (dgvClientes.SelectedRows[0].DataBoundItem as Cliente).Activo
+                                    Activo = 1
                             });
                             ReiniciarBotones();
                             MostrarClientes(dgvClientes, clienteBLL.ListarClientes());
@@ -144,10 +144,9 @@ namespace GUI
                         break;
                 }
             }
-            catch (Exception)
+            catch (Exception ex)
             {
-
-                throw;
+                MessageBox.Show(ex.Message, LanguageManager.Instance.GetTraduction("Error"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
         }
 
