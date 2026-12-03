@@ -36,6 +36,8 @@ namespace GUI
                 panelUsuarioSubmenu.Visible = false;
             if (panelMaestroSubmenu.Visible == true)
                 panelMaestroSubmenu.Visible = false;
+            if (panelPrestamosSubmenu.Visible == true)
+                panelPrestamosSubmenu.Visible = false;
         }
         private void mostrarSubmenu(Panel submenu)
         {
@@ -73,6 +75,53 @@ namespace GUI
             customMenu();
             LanguageManager.Instance.AgregarObservador(this);
             Actualizar(LanguageManager.Instance);
+            AplicarPermisos();
+        }
+
+        private const string PERMISO_USUARIOS = "Ver Usuarios";
+        private const string PERMISO_PERFILES = "Ver Perfiles";
+        private const string PERMISO_RESPALDOS = "Ver Respaldos";
+        private const string PERMISO_BITACORA = "Ver Bitacora";
+        private const string PERMISO_DV = "Gestionar DigitoVerificadores";
+        private const string PERMISO_VENTAS = "Gestionar Ventas";
+        private const string PERMISO_MAESTROS = "Gestionar Maestros";
+        private const string PERMISO_BITACORA_CAMBIOS = "Ver Bitacora Cambios";
+        private const string PERMISO_PRESTAMOS = "Gestionar Prestamo";
+
+        private bool Tiene(string permiso)
+        {
+            return SessionManager.Instance.Logueado() && SessionManager.Instance.UsuarioActual().TienePermiso(permiso);
+        }
+
+        private void AplicarPermisos()
+        {
+            btnUsuarios.Visible = Tiene(PERMISO_USUARIOS);
+            btnPerfiles.Visible = Tiene(PERMISO_PERFILES);
+            btnBackUp.Visible = Tiene(PERMISO_RESPALDOS);
+            btnRestore.Visible = Tiene(PERMISO_RESPALDOS);
+            btnBitacora.Visible = Tiene(PERMISO_BITACORA);
+            btnDigitoVerificador.Visible = Tiene(PERMISO_DV);
+            btnAdmin.Visible = btnUsuarios.Visible || btnPerfiles.Visible || btnBackUp.Visible || btnBitacora.Visible || btnDigitoVerificador.Visible;
+
+            btnVentas.Visible = Tiene(PERMISO_VENTAS);
+
+            btnCliente.Visible = Tiene(PERMISO_MAESTROS);
+            btnBitacoraCambios.Visible = Tiene(PERMISO_BITACORA_CAMBIOS);
+            btnMaestro.Visible = btnCliente.Visible || btnBitacoraCambios.Visible;
+
+            bool prestamos = Tiene(PERMISO_PRESTAMOS);
+            btnPrestamosDesplegable.Visible = prestamos;
+            btnPrestamo.Visible = prestamos;
+            btnDevolucion.Visible = prestamos;
+            btnHistPrestamo.Visible = prestamos;
+        }
+
+        private bool TieneAcceso(string permiso)
+        {
+            if (Tiene(permiso)) return true;
+            MessageBox.Show(LanguageManager.Instance.GetTraduction("msjSinPermiso"),
+                LanguageManager.Instance.GetTraduction("AccesoDenegado"), MessageBoxButtons.OK, MessageBoxIcon.Stop);
+            return false;
         }
 
         private void btnAdmin_Click_1(object sender, EventArgs e)
@@ -123,12 +172,7 @@ namespace GUI
 
         private void btnBitacora_Click(object sender, EventArgs e)
         {
-            if (!SessionManager.Instance.UsuarioActual().TienePermiso("Ver Bitacora"))
-            {
-                MessageBox.Show("No tiene permisos para acceder a la Bitácora.",
-                    "Acceso Denegado", MessageBoxButtons.OK, MessageBoxIcon.Stop);
-                return;
-            }
+            if (!TieneAcceso("Ver Bitacora")) return;
             this.Hide();
             FormBitacora formBitacora = new FormBitacora();
             formBitacora.Show();
@@ -136,12 +180,7 @@ namespace GUI
 
         private void btnUsuarios_Click(object sender, EventArgs e)
         {
-            if (!SessionManager.Instance.UsuarioActual().TienePermiso("Ver Usuarios"))
-            {
-                MessageBox.Show("No tiene permisos para acceder a la gestión de usuarios.",
-                    "Acceso Denegado", MessageBoxButtons.OK, MessageBoxIcon.Stop);
-                return;
-            }
+            if (!TieneAcceso("Ver Usuarios")) return;
             this.Hide();
             Usuarios usuarios = new Usuarios();
             usuarios.Show();
@@ -196,12 +235,7 @@ namespace GUI
         private void btnPerfiles_Click(object sender, EventArgs e)
         {
            
-            if (!SessionManager.Instance.UsuarioActual().TienePermiso("Ver Perfiles"))
-            {
-                MessageBox.Show("No tiene permisos para acceder a Gestión de Perfiles.",
-                    "Acceso Denegado", MessageBoxButtons.OK, MessageBoxIcon.Stop);
-                return; 
-            }
+            if (!TieneAcceso("Ver Perfiles")) return;
             frmGestionPerfiles gestionPerfiles = new frmGestionPerfiles();
             this.Hide();
             gestionPerfiles.Show();
@@ -209,12 +243,7 @@ namespace GUI
 
         private void btnBackUp_Click(object sender, EventArgs e)
         {
-            if (!SessionManager.Instance.UsuarioActual().TienePermiso("Ver Respaldos"))
-            {
-                MessageBox.Show("No tiene permisos para acceder a Backup.",
-                    "Acceso Denegado", MessageBoxButtons.OK, MessageBoxIcon.Stop);
-                return;
-            }
+            if (!TieneAcceso("Ver Respaldos")) return;
             this.Hide();
             FormBackup formBackup = new FormBackup();
             formBackup.Show();
@@ -222,12 +251,7 @@ namespace GUI
 
         private void btnRestore_Click(object sender, EventArgs e)
         {
-            if (!SessionManager.Instance.UsuarioActual().TienePermiso("Ver Respaldos"))
-            {
-                MessageBox.Show("No tiene permisos para acceder a Restore.",
-                    "Acceso Denegado", MessageBoxButtons.OK, MessageBoxIcon.Stop);
-                return;
-            }
+            if (!TieneAcceso("Ver Respaldos")) return;
             this.Hide();
             FormRestore formRestore = new FormRestore();
             formRestore.Show();
@@ -247,12 +271,7 @@ namespace GUI
 
         private void btnDigitoVerificador_Click(object sender, EventArgs e)
         {
-            if (!SessionManager.Instance.UsuarioActual().TienePermiso("Gestionar DigitoVerificadores"))
-            {
-                MessageBox.Show("No tiene permisos para acceder a Digitos Verificadores.",
-                    "Acceso Denegado", MessageBoxButtons.OK, MessageBoxIcon.Stop);
-                return;
-            }
+            if (!TieneAcceso("Gestionar DigitoVerificadores")) return;
             this.Hide();
             frmReparacionDV frmReparacionDV = new frmReparacionDV();
             frmReparacionDV.Show();
@@ -260,23 +279,12 @@ namespace GUI
 
         private void btnMaestro_Click(object sender, EventArgs e)
         {
-            //if (!SessionManager.Instance.UsuarioActual().TienePermiso("Gestionar Maestros"))
-            //{
-            //    MessageBox.Show("No tiene permisos para acceder a Maestro.",
-            //        "Acceso Denegado", MessageBoxButtons.OK, MessageBoxIcon.Stop);
-            //    return;
-            //}
             mostrarSubmenu(panelMaestroSubmenu);
         }
 
         private void btnVentas_Click(object sender, EventArgs e)
         {
-            //if (!SessionManager.Instance.UsuarioActual().TienePermiso("Gestionar Ventas"))
-            //{
-            //    MessageBox.Show("No tiene permisos para acceder a Ventas.",
-            //        "Acceso Denegado", MessageBoxButtons.OK, MessageBoxIcon.Stop);
-            //    return;
-            //}
+            if (!TieneAcceso("Gestionar Ventas")) return;
             this.Hide();
             FormVenta formVenta = new FormVenta(SessionManager.Instance.UsuarioActual().DNI);
             formVenta.Show();
@@ -284,12 +292,7 @@ namespace GUI
 
         private void button4_Click(object sender, EventArgs e)
         {
-            //if (!SessionManager.Instance.UsuarioActual().TienePermiso("Gestionar Maestros"))
-            //{
-            //    MessageBox.Show("No tiene permisos para acceder a Maestro.",
-            //        "Acceso Denegado", MessageBoxButtons.OK, MessageBoxIcon.Stop);
-            //    return;
-            //}
+            if (!TieneAcceso("Gestionar Maestros")) return;
             this.Hide();
             formClientes formCliente = new formClientes();
             formCliente.Show();
@@ -297,23 +300,13 @@ namespace GUI
 
         private void btnPrestamosDesplegable_Click(object sender, EventArgs e)
         {
-            //if (!SessionManager.Instance.UsuarioActual().TienePermiso("Gestionar Prestamo"))
-            //{
-            //    MessageBox.Show("No tiene permisos para acceder a Prestamo.",
-            //        "Acceso Denegado", MessageBoxButtons.OK, MessageBoxIcon.Stop);
-            //    return;
-            //}
+            if (!TieneAcceso("Gestionar Prestamo")) return;
             mostrarSubmenu(panelPrestamosSubmenu);
         }
 
         private void btnPrestamo_Click(object sender, EventArgs e)
         {
-            //if (!SessionManager.Instance.UsuarioActual().TienePermiso("Gestionar Prestamo"))
-            //{
-            //    MessageBox.Show("No tiene permisos para acceder a Prestamo.",
-            //        "Acceso Denegado", MessageBoxButtons.OK, MessageBoxIcon.Stop);
-            //    return;
-            //}
+            if (!TieneAcceso("Gestionar Prestamo")) return;
             this.Hide();
             formPrestamo formPrestamo = new formPrestamo();
             formPrestamo.Show();
@@ -321,12 +314,7 @@ namespace GUI
 
         private void btnDevolucion_Click(object sender, EventArgs e)
         {
-            //if (!SessionManager.Instance.UsuarioActual().TienePermiso("Gestionar Prestamo"))
-            //{
-            //    MessageBox.Show("No tiene permisos para acceder a Prestamo.",
-            //        "Acceso Denegado", MessageBoxButtons.OK, MessageBoxIcon.Stop);
-            //    return;
-            //}
+            if (!TieneAcceso("Gestionar Prestamo")) return;
             this.Hide();
             formDevolucion formDevolucion = new formDevolucion();
             formDevolucion.Show();
@@ -334,12 +322,7 @@ namespace GUI
 
         private void btnHistPrestamo_Click(object sender, EventArgs e)
         {
-            //if (!SessionManager.Instance.UsuarioActual().TienePermiso("Gestionar Prestamo"))
-            //{
-            //    MessageBox.Show("No tiene permisos para acceder a Prestamo.",
-            //        "Acceso Denegado", MessageBoxButtons.OK, MessageBoxIcon.Stop);
-            //    return;
-            //}
+            if (!TieneAcceso("Gestionar Prestamo")) return;
             this.Hide();
             formHistorialPrestamos formHistorialPrestamos = new formHistorialPrestamos();
             formHistorialPrestamos.Show();
@@ -347,17 +330,13 @@ namespace GUI
 
         private void btnBitacoraCambios_Click(object sender, EventArgs e)
         {
-            //if (!SessionManager.Instance.UsuarioActual().TienePermiso("Gestionar Maestros"))
-            //{
-            //    MessageBox.Show("No tiene permisos para acceder a Maestro.",
-            //        "Acceso Denegado", MessageBoxButtons.OK, MessageBoxIcon.Stop);
-            //    return;
-            //}
+            if (!TieneAcceso(PERMISO_BITACORA_CAMBIOS)) return;
             this.Hide();
             frmBitacoraDeCambios formBitacoraDeCambios = new frmBitacoraDeCambios();
             formBitacoraDeCambios.Show();
         }
 
+        // D02: ayuda en línea del idioma activo (también se abre con F1 desde cualquier pantalla).
         private void btnAyuda_Click(object sender, EventArgs e)
         {
             try
