@@ -18,10 +18,11 @@ namespace GUI
         private readonly List<Libro> catalogo = new List<Libro>();
         private readonly PrestamoBLL prestamoBLL = new PrestamoBLL();
         private readonly LibroBLL libroBLL = new LibroBLL();
-        private readonly UsuarioBLL usuarioBLL = new UsuarioBLL();
 
         private DateTime fechaProgramada;
         private int DNI_Cli;
+        private bool actualizandoFecha;
+
         public formPrestamo()
         {
             InitializeComponent();
@@ -30,39 +31,33 @@ namespace GUI
         private void btnAplicarFiltro_Click(object sender, EventArgs e)
         {
             catalogo.Clear();
-
-
             catalogo.AddRange(libroBLL.ListarLibrosPorFiltro(cmbCategoria.Text, cmbAutor.Text, txtTitulo.Text, null, null));
-
             if (catalogo.Count == 0)
             {
                 MessageBox.Show(LanguageManager.Instance.GetTraduction("msjErrorFiltros"), LanguageManager.Instance.GetTraduction("Error"), MessageBoxButtons.OK, MessageBoxIcon.Information);
             }
-            dgvCatalogo.DataSource = null;
-            dgvCatalogo.DataSource = catalogo;
-            dgvCatalogo.ClearSelection();
-            dgvCatalogo.Refresh();
+            RefrescarGrilla();
         }
 
         private void btnConfirmarPrestamo_Click(object sender, EventArgs e)
         {
             try
             {
-                if (string.IsNullOrWhiteSpace(cmbDiasProgramados.Text) ||
-                fechaProgramada == default(DateTime))
+                if (DNI_Cli <= 0)
                 {
-                    MessageBox.Show(
-                        LanguageManager.Instance.GetTraduction("msjCampoFechaVacio"), LanguageManager.Instance.GetTraduction("Prestamo"),
-                        MessageBoxButtons.OK,
-                        MessageBoxIcon.Warning);
-
+                    MessageBox.Show(LanguageManager.Instance.GetTraduction("msjErrorPrestamoSinCliente"), LanguageManager.Instance.GetTraduction("Prestamo"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
                     return;
                 }
 
-                var libroSel = (Libro)dgvCatalogo.CurrentRow.DataBoundItem;
-                if (libroBLL.ConsultarStock(libroSel.CodigoInterno) < 1)
+                if (dgvCatalogo.CurrentRow == null || !(dgvCatalogo.CurrentRow.DataBoundItem is Libro libroSel))
                 {
-                    MessageBox.Show(LanguageManager.Instance.GetTraduction("msjNoHayEjemplares"), LanguageManager.Instance.GetTraduction("Error"), MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    MessageBox.Show(LanguageManager.Instance.GetTraduction("msjSeleccioneLibro"), LanguageManager.Instance.GetTraduction("Prestamo"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    return;
+                }
+
+                if (fechaProgramada == default(DateTime))
+                {
+                    MessageBox.Show(LanguageManager.Instance.GetTraduction("msjCampoFechaVacio"), LanguageManager.Instance.GetTraduction("Prestamo"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
                     return;
                 }
 
@@ -70,6 +65,7 @@ namespace GUI
                 {
                     Estado = "Pendiente",
                     CodigoInterno = libroSel.CodigoInterno.ToString(),
+                    Titulo = libroSel.Titulo,
                     FechaProgramada = fechaProgramada,
                     FechaEmision = DateTime.Now,
                     Dni_Cliente = DNI_Cli,
@@ -77,59 +73,79 @@ namespace GUI
                 };
 
                 prestamoBLL.RegistrarPrestamo(prestamo);
+
                 MessageBox.Show(LanguageManager.Instance.GetTraduction("msjPrestamoExitoso"), LanguageManager.Instance.GetTraduction("Prestamo"),
                         MessageBoxButtons.OK, MessageBoxIcon.Information);
 
-                //SaveFileDialog saveFileDialog = new SaveFileDialog
-                //{
-                //    Filter = "Archivo PDF (*.pdf)|*.pdf",
-                //    FileName = $"Comprobante_Prestamo_{prestamo.NroPrestamo}.pdf"
-                //};
+                GenerarComprobante(prestamo);
 
-                //if (saveFileDialog.ShowDialog() == DialogResult.OK)
-                //{
-                //    // Generar el documento
-                //    ComprobanteService.GenerarComprobantePDF(prestamo, saveFileDialog.FileName);
-
-                //    MessageBox.Show(LanguageManager.Instance.GetTraduction("msjComprobanteExitoso"), LanguageManager.Instance.GetTraduction("Éxito"), MessageBoxButtons.OK, MessageBoxIcon.Information);
-
-                //    // Abrir el PDF automáticamente en el visor de PDF por defecto de Windows
-                //    System.Diagnostics.Process.Start(saveFileDialog.FileName);
-                //}
-                dgvCatalogo.DataSource = null;
-                dgvCatalogo.DataSource = catalogo;
-                dgvCatalogo.ClearSelection();
-                dgvCatalogo.Refresh();
+                catalogo.Clear();
+                catalogo.AddRange(libroBLL.ListarDisponibles());
+                RefrescarGrilla();
+                ReiniciarFecha();
             }
             catch (Exception ex)
             {
-
-                MessageBox.Show(LanguageManager.Instance.GetTraduction("msjErrorPrestamoRegistro") + ex.Message, LanguageManager.Instance.GetTraduction("Error"), MessageBoxButtons.OK, MessageBoxIcon.Information);
-                return;
+                MessageBox.Show(LanguageManager.Instance.GetTraduction("msjErrorPrestamoRegistro") + " " + ex.Message, LanguageManager.Instance.GetTraduction("Error"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
-            
+        }
+
+        private void GenerarComprobante(Prestamo prestamo)
+        {
+            try
+            {
+                using (SaveFileDialog saveFileDialog = new SaveFileDialog
+                {
+                    Filter = "Archivo PDF (*.pdf)|*.pdf",
+                    FileName = $"Comprobante_Prestamo_{prestamo.NroPrestamo}.pdf"
+                })
+                {
+                    if (saveFileDialog.ShowDialog() == DialogResult.OK)
+                    {
+                        ComprobanteService.GenerarComprobantePrestamo(prestamo, saveFileDialog.FileName);
+                        MessageBox.Show(LanguageManager.Instance.GetTraduction("msjComprobanteExitoso"), LanguageManager.Instance.GetTraduction("Exito"), MessageBoxButtons.OK, MessageBoxIcon.Information);
+                        System.Diagnostics.Process.Start(saveFileDialog.FileName);
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(ex.Message, LanguageManager.Instance.GetTraduction("Error"), MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
         }
 
         private void dtpFechaProgramada_ValueChanged(object sender, EventArgs e)
         {
-            try
+            if (actualizandoFecha) return;
+
+            if (dtpFechaProgramada.Value.Date <= DateTime.Today)
             {
-                if (dtpFechaProgramada.Value < DateTime.Now) throw new Exception(LanguageManager.Instance.GetTraduction("msjErrorPrestamoFechaProgramada"));
-                cmbDiasProgramados.Enabled = false;
-                fechaProgramada = dtpFechaProgramada.Value;
-            }
-            catch (Exception ex)
-            {
-                MessageBox.Show(ex.ToString());
+                MessageBox.Show(LanguageManager.Instance.GetTraduction("msjErrorPrestamoFechaProgramada"), LanguageManager.Instance.GetTraduction("Prestamo"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                fechaProgramada = default(DateTime);
                 return;
             }
-            
+
+            cmbDiasProgramados.Enabled = false;
+            fechaProgramada = dtpFechaProgramada.Value.Date;
         }
 
         private void cmbDiasProgramados_SelectedIndexChanged(object sender, EventArgs e)
         {
-            dtpFechaProgramada.Enabled = false;
-            fechaProgramada = prestamoBLL.CalcularFechaDevolucion(int.Parse(cmbDiasProgramados.SelectedItem.ToString()));
+            if (actualizandoFecha || cmbDiasProgramados.SelectedItem == null) return;
+
+            try
+            {
+                fechaProgramada = prestamoBLL.CalcularFechaDevolucion(Convert.ToInt32(cmbDiasProgramados.SelectedItem));
+                actualizandoFecha = true;
+                dtpFechaProgramada.Value = fechaProgramada;
+                actualizandoFecha = false;
+                dtpFechaProgramada.Enabled = false;
+            }
+            catch (Exception ex)
+            {
+                actualizandoFecha = false;
+                MessageBox.Show(ex.Message, LanguageManager.Instance.GetTraduction("Prestamo"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
         }
 
         private void formPrestamo_Load(object sender, EventArgs e)
@@ -137,50 +153,59 @@ namespace GUI
             LanguageManager.Instance.AgregarObservador(this);
             Actualizar(LanguageManager.Instance);
 
-            using (var selectorClientes = new formCarritoClientes())
-            {
-                if (selectorClientes.ShowDialog(this) != DialogResult.OK)
-                    return;
-
-                DNI_Cli = Convert.ToInt32(selectorClientes.DniSeleccionado);
-            }
-
-            decimal multa = prestamoBLL.ValidarHabilitacionCliente(DNI_Cli);
-
-            if (multa > 0)
-            {
-                MessageBox.Show($"{LanguageManager.Instance.GetTraduction("msjErrorPrestamoClienteInhabilitado")} {multa}", LanguageManager.Instance.GetTraduction("Error"), MessageBoxButtons.OK, MessageBoxIcon.Information);
-                
-                if (MessageBox.Show(LanguageManager.Instance.GetTraduction("msjRealizarPagoPorHabilitacion"), LanguageManager.Instance.GetTraduction("Error"), MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
-                {
-                    //Realizar cobro
-                    //..........
-                    //..........
-                    prestamoBLL.HabilitarCliente(DNI_Cli);
-                    MessageBox.Show(LanguageManager.Instance.GetTraduction("msjClienteHabilitado"), LanguageManager.Instance.GetTraduction("Exito"), MessageBoxButtons.OK, MessageBoxIcon.Information);
-                }
-                else
-                    return;
-            }
-
             for (int i = 1; i <= 31; i++)
             {
                 cmbDiasProgramados.Items.Add(i);
             }
+            actualizandoFecha = true;
+            dtpFechaProgramada.MinDate = DateTime.Today.AddDays(1);
+            dtpFechaProgramada.Value = DateTime.Today.AddDays(1);
+            actualizandoFecha = false;
+
+            using (var selectorClientes = new formCarritoClientes())
+            {
+                if (selectorClientes.ShowDialog(this) != DialogResult.OK || string.IsNullOrWhiteSpace(selectorClientes.DniSeleccionado))
+                {
+                    VolverAlMenuDiferido();
+                    return;
+                }
+                DNI_Cli = Convert.ToInt32(selectorClientes.DniSeleccionado);
+            }
+
+            decimal multa = prestamoBLL.ValidarHabilitacionCliente(DNI_Cli);
+            if (multa > 0)
+            {
+                MessageBox.Show($"{LanguageManager.Instance.GetTraduction("msjErrorPrestamoClienteInhabilitado")} {multa:N2}\n{LanguageManager.Instance.GetTraduction("msjDebeDevolverVencidos")}",
+                    LanguageManager.Instance.GetTraduction("Prestamo"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                VolverAlMenuDiferido();
+                return;
+            }
 
             catalogo.Clear();
-
-
             catalogo.AddRange(libroBLL.ListarDisponibles());
-
             if (catalogo.Count == 0)
             {
                 MessageBox.Show(LanguageManager.Instance.GetTraduction("msjNoHayEjemplares"), LanguageManager.Instance.GetTraduction("Error"), MessageBoxButtons.OK, MessageBoxIcon.Information);
             }
+            RefrescarGrilla();
+        }
+
+        private void RefrescarGrilla()
+        {
             dgvCatalogo.DataSource = null;
             dgvCatalogo.DataSource = catalogo;
             dgvCatalogo.ClearSelection();
             dgvCatalogo.Refresh();
+        }
+
+        private void VolverAlMenuDiferido()
+        {
+            BeginInvoke(new Action(() =>
+            {
+                this.Close();
+                Menu menu = new Menu();
+                menu.Show();
+            }));
         }
 
         private void button1_Click(object sender, EventArgs e)
@@ -192,7 +217,6 @@ namespace GUI
 
         public void Actualizar(LanguageManager lenguaje)
         {
-            
             lblTituloLibro.Text = LanguageManager.Instance.GetTraduction("lblTituloLibro");
             lblAutorLibro.Text = LanguageManager.Instance.GetTraduction("lblAutorLibro");
             lblCategoriaLibro.Text = LanguageManager.Instance.GetTraduction("lblCategoriaLibro");
@@ -206,10 +230,18 @@ namespace GUI
 
         private void btnReiniciarFechaProgramada_Click(object sender, EventArgs e)
         {
+            ReiniciarFecha();
+        }
+
+        private void ReiniciarFecha()
+        {
+            actualizandoFecha = true;
             cmbDiasProgramados.SelectedIndex = -1;
             cmbDiasProgramados.Enabled = true;
-            dtpFechaProgramada.Value = DateTime.MinValue;
+            dtpFechaProgramada.Value = DateTime.Today.AddDays(1);
             dtpFechaProgramada.Enabled = true;
+            actualizandoFecha = false;
+            fechaProgramada = default(DateTime);
         }
     }
 }
