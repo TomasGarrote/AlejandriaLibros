@@ -24,6 +24,12 @@ namespace GUI
 
         private void frmBitacoraDeCambios_Load(object sender, EventArgs e)
         {
+            dtpDesde.ShowCheckBox = true;
+            dtpHasta.ShowCheckBox = true;
+            dtpDesde.Checked = false;
+            dtpHasta.Checked = false;
+            btnActivarVersion.Enabled = false;
+
             dgvBitacoraCambios.DataSource = bll.ListarTodoElHistorial();
         }
 
@@ -31,11 +37,16 @@ namespace GUI
         {
             if(txtDNI.Text.Length > 0 && !int.TryParse(txtDNI.Text, out _))
             {
-                MessageBox.Show(LanguageManager.Instance.GetTraduction("ErroValidacionDNI"), "Error de validación", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show(LanguageManager.Instance.GetTraduction("ErrorValidacionDNI"), LanguageManager.Instance.GetTraduction("ErrorValidacion"), MessageBoxButtons.OK, MessageBoxIcon.Error);
                 return;
             }
 
-            if (dtpDesde.Value.Date > dtpHasta.Value.Date)
+            if (dtpDesde.Checked != dtpHasta.Checked)
+            {
+                MessageBox.Show(LanguageManager.Instance.GetTraduction("msjErrorRangoFechasIncompleto"), LanguageManager.Instance.GetTraduction("ErrorValidacion"), MessageBoxButtons.OK, MessageBoxIcon.Error);
+                return;
+            }
+            if (dtpDesde.Checked && dtpDesde.Value.Date > dtpHasta.Value.Date)
             {
                 MessageBox.Show(LanguageManager.Instance.GetTraduction("ErrorValidacionFecha"), LanguageManager.Instance.GetTraduction("ErrorValidacion"), MessageBoxButtons.OK, MessageBoxIcon.Error);
                 return;
@@ -138,11 +149,12 @@ namespace GUI
                 if (historialSeleccionado == null) return;
 
                 DialogResult resultado = MessageBox.Show(
-                $"¿Está seguro de que desea restaurar y activar la versión del cliente {historialSeleccionado.Nombre} {historialSeleccionado.Apellido} (DNI: {historialSeleccionado.DNI}) correspondientes al cambio del {historialSeleccionado.FechaCambio:dd/MM/yyyy HH:mm}?",
-                "Confirmar Activación de Versión",
-                MessageBoxButtons.YesNo,
-                MessageBoxIcon.Question
-                );
+                    string.Format(LanguageManager.Instance.GetTraduction("ConfirmarActivarVersion"),
+                        historialSeleccionado.Nombre, historialSeleccionado.Apellido, historialSeleccionado.DNI,
+                        historialSeleccionado.FechaCambio.ToString("dd/MM/yyyy HH:mm")),
+                    LanguageManager.Instance.GetTraduction("TituloActivarVersion"),
+                    MessageBoxButtons.YesNo,
+                    MessageBoxIcon.Question);
 
                 if (resultado == DialogResult.Yes)
                 {
@@ -157,7 +169,7 @@ namespace GUI
             }
             catch (Exception ex)
             {
-                MessageBox.Show(LanguageManager.Instance.GetTraduction("ErrorActivarVersionUsuario") + ex.Message, "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show(LanguageManager.Instance.GetTraduction("ErrorActivarVersionUsuario") + " " + ex.Message, LanguageManager.Instance.GetTraduction("Error"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
             
         }
