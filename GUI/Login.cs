@@ -83,12 +83,13 @@ namespace GUI
         {
             try
             {
-                ValidarCamposVacios();
+                if (!ValidarCamposVacios()) return;
+
                 UsuarioBLL usuarioBLL = new UsuarioBLL();
 
                 if (usuarioBLL.ValidarNuevoUsuario(txtUsuario.Text, txtContraseña.Text))
                 {
-                    MessageBox.Show("Debes crear una nueva contrasenia", "Informacion", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    MessageBox.Show("Debe crear una nueva contraseña.", "Información", MessageBoxButtons.OK, MessageBoxIcon.Information);
                     this.Hide();
                     CambiarContraseña cambioContraseña = new CambiarContraseña();
                     cambioContraseña.ShowDialog();
@@ -98,75 +99,109 @@ namespace GUI
                 switch (usuarioBLL.Login(txtUsuario.Text, txtContraseña.Text))
                 {
                     case LoginResultado.ContraseñaIncorrecta:
-                        throw new Exception("Contraseña Incorrecta, vuelva a intentar.");
+                        MostrarAviso("Contraseña incorrecta. Vuelva a intentar.\nRecuerde que al tercer intento fallido el usuario se bloquea.", "Contraseña incorrecta");
+                        LimpiarContraseña();
+                        return;
 
                     case LoginResultado.UsuarioNoEncontrado:
-                        throw new Exception("Usuario Incorrecto, vuelva a intentar.");
-                    case LoginResultado.Valido:
-                        IdiomaBLL idiomaBLL = new IdiomaBLL();
-                        DigitoVerificadorBLL digitoVerificadorBLL = new DigitoVerificadorBLL();
+                        MostrarAviso("El usuario ingresado no existe. Verifique el nombre de usuario e intente nuevamente.", "Usuario incorrecto");
+                        txtContraseña.Clear();
+                        txtUsuario.Focus();
+                        txtUsuario.SelectAll();
+                        return;
 
-                        string username = SessionManager.Instance.UsuarioActual().Username;
-                        string idioma = idiomaBLL.ObtenerIdioma(username);
-                        var Auditoria = digitoVerificadorBLL.EjecutarAuditoriaDetalladaCompleta();
-
-                        LanguageManager.Instance.CargarIdioma(idioma);
-
-                        string rol = usuarioBLL.RetornarRol(username);
-
-                        if (Auditoria.Count > 0)
-                        {
-                           if(rol == "Administrador") 
-                           {
-                                this.Hide();
-                                frmReparacionDV frmRep = new frmReparacionDV();
-                                frmRep.Show();
-                                break;
-                           }
-                           else
-                            {
-                                string mensaje = "Se han detectado inconsistencias en la base de datos, porfavor contacte al administrador:\n\n";
-                                MessageBox.Show(mensaje, "Error de Integridad", MessageBoxButtons.OK, MessageBoxIcon.Error);
-                                Application.Exit();
-                            }
-                        }
-
-                        Bitacora bitacora = new Bitacora();
-                        bitacora.Login = SessionManager.Instance.UsuarioActual().Username;
-                        bitacora.Modulo = "Usuarios";
-                        bitacora.Evento = "Login exitoso";
-                        bitacora.Criticidad = 1;
-                        bitacoraBLL.RegistrarEvento(bitacora);
-
-                        
-                        this.Hide();
-                        Menu menu = new Menu();
-                        menu.ShowDialog();
-                        break;
                     case LoginResultado.Bloqueado:
-                        throw new Exception("Usuario Bloqueado, contacte al administrador.");
-                    case LoginResultado.Error:
-                        throw new Exception("Error al intentar iniciar sesión, vuelva a intentar.");
+                        MessageBox.Show("El usuario está bloqueado. Contacte al administrador para desbloquearlo.", "Usuario bloqueado", MessageBoxButtons.OK, MessageBoxIcon.Stop);
+                        LimpiarContraseña();
+                        return;
+
+                    case LoginResultado.Valido:
+                        IniciarSesion(usuarioBLL);
+                        return;
+
                     default:
-                        throw new Exception("Error desconocido, vuelva a intentar.");
+                        MostrarError("No se pudo iniciar sesión. Vuelva a intentar.");
+                        return;
                 }
             }
             catch (Exception ex)
             {
-                //cambiar idioma
-                MessageBox.Show(ex.ToString(), "Error! (DEBUG)", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MostrarError("No se pudo iniciar sesión.\n\nDetalle: " + ex.Message);
             }
         }
 
-        private void ValidarCamposVacios()
+        private void IniciarSesion(UsuarioBLL usuarioBLL)
         {
-            if(txtUsuario.Text == "") { 
-                throw new Exception("Ingrese un Usuario!");
-            }
-            if (txtContraseña.Text == "")
+            IdiomaBLL idiomaBLL = new IdiomaBLL();
+            DigitoVerificadorBLL digitoVerificadorBLL = new DigitoVerificadorBLL();
+
+            string username = SessionManager.Instance.UsuarioActual().Username;
+            string idioma = idiomaBLL.ObtenerIdioma(username);
+            var auditoria = digitoVerificadorBLL.EjecutarAuditoriaDetalladaCompleta();
+
+            LanguageManager.Instance.CargarIdioma(idioma);
+
+            string rol = usuarioBLL.RetornarRol(username);
+
+            if (auditoria.Count > 0)
             {
-                throw new Exception("Ingrese una Contraseña!");
+                if (rol == "Administrador")
+                {
+                    this.Hide();
+                    frmReparacionDV frmRep = new frmReparacionDV();
+                    frmRep.Show();
+                    return;
+                }
+
+                MessageBox.Show("Se detectaron inconsistencias en la base de datos. Por favor, contacte al administrador.",
+                    "Error de integridad", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                Application.Exit();
+                return;
             }
+
+            Bitacora bitacora = new Bitacora();
+            bitacora.Login = username;
+            bitacora.Modulo = "Usuarios";
+            bitacora.Evento = "Login exitoso";
+            bitacora.Criticidad = 1;
+            bitacoraBLL.RegistrarEvento(bitacora);
+
+            this.Hide();
+            Menu menu = new Menu();
+            menu.ShowDialog();
+        }
+
+        private bool ValidarCamposVacios()
+        {
+            if (string.IsNullOrWhiteSpace(txtUsuario.Text))
+            {
+                MostrarAviso("Ingrese un usuario.", "Datos incompletos");
+                txtUsuario.Focus();
+                return false;
+            }
+            if (string.IsNullOrEmpty(txtContraseña.Text))
+            {
+                MostrarAviso("Ingrese una contraseña.", "Datos incompletos");
+                txtContraseña.Focus();
+                return false;
+            }
+            return true;
+        }
+
+        private void MostrarAviso(string mensaje, string titulo)
+        {
+            MessageBox.Show(mensaje, titulo, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
+
+        private void MostrarError(string mensaje)
+        {
+            MessageBox.Show(mensaje, "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
+
+        private void LimpiarContraseña()
+        {
+            txtContraseña.Clear();
+            txtContraseña.Focus();
         }
 
         private void linkCambioContraseña_LinkClicked(object sender, LinkLabelLinkClickedEventArgs e)
